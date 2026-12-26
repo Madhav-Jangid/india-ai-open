@@ -9,79 +9,61 @@
   <body>
     <header>
       <h1>Dellivery NDR Rescue</h1>
-      <select id="newReason" aria-label="Test NDR reason">
-        <option>CUSTOMER_NOT_REACHABLE</option>
-        <option>ADDRESS_ISSUE</option>
-        <option>FUTURE_DELIVERY_REQUESTED</option>
-        <option>CUSTOMER_REFUSED</option>
-        <option>COD_NOT_READY</option>
-      </select>
-      <select id="newLanguage" aria-label="Test NDR language">
-        <option value="en">English</option>
-        <option value="hinglish">Hinglish</option>
-        <option value="hi">Hindi</option>
-        <option value="ta">Tamil</option>
-      </select>
-      <button id="newNdr" class="primary">Create test NDR</button>
-      <button id="sync">Sync from TMS</button>
+      <div class="row" id="toolbar">
+        <select id="newReason" aria-label="Reason for the test NDR"></select>
+        <select id="newLanguage" aria-label="Customer language for the test NDR"></select>
+      </div>
     </header>
+    <div id="notice" role="status"></div>
     <main>
-      <div id="notice" role="status" class="muted"></div>
-      <section class="cards" id="cards"></section>
+      <section class="cards" id="cards" aria-label="Metrics"></section>
       <form class="filters" id="filters">
-        <input name="awb" placeholder="Search AWB" />
-        <select name="reason">
+        <input name="awb" placeholder="Search AWB" aria-label="Search AWB" />
+        <select name="reason" id="reasonFilter" aria-label="Reason">
           <option value="">All reasons</option>
-          <option>CUSTOMER_NOT_REACHABLE</option>
-          <option>ADDRESS_ISSUE</option>
-          <option>FUTURE_DELIVERY_REQUESTED</option>
-          <option>CUSTOMER_REFUSED</option>
-          <option>COD_NOT_READY</option>
         </select>
-        <select name="status">
-          <option value="">All recovery status</option>
-          <option>new</option>
-          <option>contacted</option>
-          <option>reattempt_booked</option>
-          <option>address_updated</option>
-          <option>prepaid</option>
-          <option>rto</option>
-          <option>opted_out</option>
-          <option>closed</option>
-          <option>needs_ops</option>
-          <option>write_pending</option>
+        <select name="status" aria-label="Recovery status">
+          <option value="">Any recovery status</option>
+          <option value="new">New</option>
+          <option value="contacted">Contacted</option>
+          <option value="reattempt_booked">Reattempt booked</option>
+          <option value="address_updated">Address updated</option>
+          <option value="prepaid">Prepaid</option>
+          <option value="rto">Return confirmed</option>
+          <option value="write_pending">Write pending</option>
+          <option value="needs_ops">Needs ops</option>
+          <option value="opted_out">Opted out</option>
+          <option value="closed">Closed</option>
         </select>
-        <select name="conversation">
-          <option value="">All conversation status</option>
-          <option>active</option>
-          <option>confirming</option>
-          <option>writing</option>
-          <option>resolved</option>
-          <option>closed</option>
-          <option>handoff</option>
-          <option>opted_out</option>
+        <select name="conversation" aria-label="Chat status">
+          <option value="">Any chat status</option>
+          <option value="active">Active</option>
+          <option value="confirming">Confirming</option>
+          <option value="writing">Writing</option>
+          <option value="resolved">Resolved</option>
+          <option value="handoff">Handoff</option>
+          <option value="closed">Closed</option>
+          <option value="opted_out">Opted out</option>
         </select>
-        <select name="brand" id="brandFilter">
+        <select name="brand" id="brandFilter" aria-label="Brand">
           <option value="">All brands</option>
         </select>
-        <select name="language">
+        <select name="language" id="languageFilter" aria-label="Language">
           <option value="">All languages</option>
-          <option value="en">English</option>
-          <option value="hinglish">Hinglish</option>
-          <option value="hi">Hindi</option>
-          <option value="ta">Tamil</option>
         </select>
-        <select name="owner">
+        <select name="owner" aria-label="Owner">
           <option value="">AI and human</option>
-          <option value="ai">AI owned</option>
-          <option value="human">Human owned</option>
+          <option value="ai">AI</option>
+          <option value="human">Human</option>
         </select>
-        <select name="sla">
-          <option value="">Any SLA</option>
-          <option value="breached">30 min breached</option>
+        <select name="sla" aria-label="30 minute target">
+          <option value="">Any 30 min status</option>
+          <option value="breached">30 min missed</option>
           <option value="due">Due soon</option>
         </select>
-        <label>From <input type="date" name="from" /></label><label>To <input type="date" name="to" /></label>
+        <label>From <input type="date" name="from" /></label>
+        <label>To <input type="date" name="to" /></label>
+        <button type="reset">Clear</button>
       </form>
       <div class="split">
         <div class="panel">
@@ -93,22 +75,28 @@
                 <th>Reason</th>
                 <th>Recovery</th>
                 <th>Chat</th>
-                <th>Lang</th>
+                <th>Language</th>
                 <th>Owner</th>
                 <th>Since failure</th>
                 <th>First contact</th>
-                <th>Last activity</th>
+                <th>Last message</th>
               </tr>
             </thead>
             <tbody id="rows"></tbody>
           </table>
-          <div class="row">
-            <button id="prev">Previous</button><button id="next">Next</button
-            ><span id="pageInfo" class="muted"></span>
+          <div class="row pager">
+            <button id="prev">Previous</button>
+            <button id="next">Next</button>
+            <span id="pageInfo" class="muted"></span>
           </div>
         </div>
-        <div class="panel">
-          <div id="detail" class="muted">Select a shipment to see its conversation and timeline.</div>
+        <div class="panel detail">
+          <div id="detail">
+            <div id="summary" class="muted">Select a shipment to see its conversation and timeline.</div>
+            <div id="messages" class="msgs"></div>
+            <div id="actions"></div>
+            <div id="history"></div>
+          </div>
         </div>
       </div>
       <details class="panel">

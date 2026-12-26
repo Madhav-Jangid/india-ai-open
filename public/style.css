@@ -211,3 +211,55 @@ body.chat form input {
   padding: 12px;
   cursor: pointer;
 }
+h2 {
+  margin: 0;
+  font-size: 15px;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+button.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+}
+.pager {
+  padding: 0 12px;
+  align-items: center;
+}
+header .row {
+  margin: 0;
+}
+#notice {
+  position: fixed;
+  bottom: 16px;
+  left: 16px;
+  z-index: 1;
+  max-width: calc(100vw - 32px);
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: var(--ink);
+  color: #fff;
+}
+#notice:empty {
+  display: none;
+}
+#messages {
+  max-height: 45vh;
+  overflow: auto;
+  margin: 10px 0;
+}
+.detail {
+  position: sticky;
+  top: 12px;
+  max-height: calc(100vh - 24px);
+}
+@media (max-width: 1000px) {
+  .detail {
+    position: static;
+    max-height: none;
+    scroll-margin-top: 12px;
+  }
+}
