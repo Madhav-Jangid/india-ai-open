@@ -20,6 +20,12 @@ const TEXT = {
     'नमस्ते {name}, हम Dellivery से हैं, आपके {brand} ऑर्डर के लिए।',
     'வணக்கம் {name}, உங்கள் {brand} ஆர்டர் குறித்து Dellivery-லிருந்து.',
   ),
+  greeting_formal: t(
+    'Dear {name}, this is Dellivery, delivering your {brand} order.',
+    'Namaste {name} ji, Dellivery se, aapka {brand} order.',
+    'आदरणीय {name} जी, हम Dellivery से हैं, आपके {brand} ऑर्डर के लिए।',
+    'மதிப்பிற்குரிய {name}, உங்கள் {brand} ஆர்டர் குறித்து Dellivery-லிருந்து.',
+  ),
   open_CUSTOMER_NOT_REACHABLE: t(
     'We could not reach you today. When should we try again? Tell us a day and morning, afternoon or evening.',
     'Aaj hum aap tak nahi pahunch paaye. Dobara kab aayein? Din aur subah, dopahar ya shaam batayein.',
@@ -49,6 +55,18 @@ const TEXT = {
     '₹{amount} ke order ke liye cash ready nahi tha. Aap online pay kar sakte hain, ya dobara aane ka din aur time batayein.',
     '₹{amount} के ऑर्डर के लिए नकद तैयार नहीं था। आप ऑनलाइन भुगतान कर सकते हैं, या दोबारा आने का दिन और समय बताइए।',
     '₹{amount} ஆர்டருக்கு பணம் தயாராக இல்லை. ஆன்லைனில் செலுத்தலாம், அல்லது மீண்டும் வர நாள், நேரம் சொல்லுங்கள்.',
+  ),
+  open_REFUSED_NO_RETURN: t(
+    'Our courier noted that you did not accept the parcel. When should we bring it again? Tell us a day and time.',
+    'Courier ne bataya ki aapne parcel nahi liya. Dobara kab laayein? Din aur time batayein.',
+    'कूरियर ने बताया कि आपने पार्सल नहीं लिया। दोबारा कब लाएँ? दिन और समय बताइए।',
+    'நீங்கள் பார்சலை ஏற்கவில்லை என்று கூரியர் தெரிவித்தார். மீண்டும் எப்போது கொண்டு வரலாம்? நாள், நேரம் சொல்லுங்கள்.',
+  ),
+  open_COD_ONLY: t(
+    'Cash was not ready for your order of ₹{amount}. Please choose a day and time for us to come again.',
+    '₹{amount} ke order ke liye cash ready nahi tha. Dobara aane ka din aur time batayein.',
+    '₹{amount} के ऑर्डर के लिए नकद तैयार नहीं था। दोबारा आने का दिन और समय बताइए।',
+    '₹{amount} ஆர்டருக்கு பணம் தயாராக இல்லை. மீண்டும் வர நாள், நேரம் சொல்லுங்கள்.',
   ),
   confirm_reattempt: t(
     'Deliver on {date} in the {slot}. Is that correct? (yes/no)',
@@ -170,11 +188,35 @@ const TEXT = {
     'अभी पिनकोड जाँचा नहीं जा सका। एक मिनट बाद दोबारा भेजें।',
     'இப்போது பின்கோடைச் சரிபார்க்க முடியவில்லை. ஒரு நிமிடம் கழித்து மீண்டும் அனுப்புங்கள்.',
   ),
-  no_promise: t(
-    'I cannot offer any discount or refund. We can deliver the parcel again or return it. Which would you like?',
-    'Main koi discount ya refund nahi de sakta. Hum dobara delivery kar sakte hain ya parcel wapas bhej sakte hain. Kya chahenge?',
-    'मैं कोई छूट या रिफंड नहीं दे सकता। हम दोबारा डिलीवरी कर सकते हैं या पार्सल वापस भेज सकते हैं। आप क्या चाहेंगे?',
-    'தள்ளுபடி அல்லது பணத்திருப்பம் வழங்க இயலாது. மீண்டும் டெலிவரி செய்யலாம் அல்லது திருப்பி அனுப்பலாம். எது வேண்டும்?',
+  no_discount: t(
+    'I cannot offer any discount or refund.',
+    'Main koi discount ya refund nahi de sakta.',
+    'मैं कोई छूट या रिफंड नहीं दे सकता।',
+    'தள்ளுபடி அல்லது பணத்திருப்பம் வழங்க இயலாது.',
+  ),
+  offer_choice: t(
+    'We can deliver the parcel again or return it. Which would you like?',
+    'Hum dobara delivery kar sakte hain ya parcel wapas bhej sakte hain. Kya chahenge?',
+    'हम दोबारा डिलीवरी कर सकते हैं या पार्सल वापस भेज सकते हैं। आप क्या चाहेंगे?',
+    'மீண்டும் டெலிவரி செய்யலாம் அல்லது திருப்பி அனுப்பலாம். எது வேண்டும்?',
+  ),
+  answer_amount: t(
+    'Your {brand} order amount is ₹{amount}.',
+    'Aapke {brand} order ka amount ₹{amount} hai.',
+    'आपके {brand} ऑर्डर की राशि ₹{amount} है।',
+    'உங்கள் {brand} ஆர்டரின் தொகை ₹{amount}.',
+  ),
+  answer_where: t(
+    'Your {brand} parcel is with our courier. We bring it on the day and time you confirm here.',
+    'Aapka {brand} parcel hamare courier ke paas hai. Jo din aur time aap yahan confirm karein, tab laayenge.',
+    'आपका {brand} पार्सल हमारे कूरियर के पास है। जो दिन और समय आप यहाँ पक्का करेंगे, तब लाएँगे।',
+    'உங்கள் {brand} பார்சல் எங்கள் கூரியரிடம் உள்ளது. நீங்கள் இங்கே உறுதி செய்யும் நாள், நேரத்தில் கொண்டு வருவோம்.',
+  ),
+  answer_who: t(
+    'We are Dellivery, the courier for your {brand} order.',
+    'Hum Dellivery hain, aapke {brand} order ke courier.',
+    'हम Dellivery हैं, आपके {brand} ऑर्डर के कूरियर।',
+    'நாங்கள் Dellivery, உங்கள் {brand} ஆர்டரின் கூரியர்.',
   ),
   close_abuse: t(
     'Sorry for the trouble. We will stop here. You can reach our support team if you need help with this parcel.',
@@ -225,10 +267,10 @@ const TEXT = {
     'நினைவூட்டல்: உங்கள் பார்சல் காத்திருக்கிறது. டெலிவரிக்கு பதிலளிக்கவும், அல்லது STOP என அனுப்பவும்.',
   ),
   language_hint: t(
-    'You can reply in English, हिंदी, Hinglish or தமிழ். Reply STOP to opt out.',
-    'Aap English, हिंदी, Hinglish ya தமிழ் mein reply kar sakte hain. Band karne ke liye STOP likhein.',
-    'आप English, हिंदी, Hinglish या தமிழ் में जवाब दे सकते हैं। बंद करने के लिए STOP लिखें।',
-    'English, हिंदी, Hinglish அல்லது தமிழில் பதிலளிக்கலாம். நிறுத்த STOP என அனுப்பவும்.',
+    'You can reply in {languages}. Reply STOP to opt out.',
+    'Aap {languages} mein reply kar sakte hain. Band karne ke liye STOP likhein.',
+    'आप {languages} में जवाब दे सकते हैं। बंद करने के लिए STOP लिखें।',
+    'பதிலளிக்கக்கூடிய மொழிகள்: {languages}. நிறுத்த STOP என அனுப்பவும்.',
   ),
 } satisfies Record<string, Table>;
 
@@ -237,5 +279,8 @@ export type ReplyKey = keyof typeof TEXT;
 export function say(key: ReplyKey, language: Language, vars: Record<string, string | number> = {}): string {
   return TEXT[key][language].replace(/\{(\w+)\}/g, (_, name) => String(vars[name] ?? ''));
 }
+const LANGUAGE_NAMES: Table = t('English', 'Hinglish', 'हिंदी', 'தமிழ்');
+export const languageHint = (language: Language, offered: Language[]) =>
+  say('language_hint', language, { languages: offered.map((code) => LANGUAGE_NAMES[code]).join(', ') });
 export const slotWord = (slot: Slot, language: Language) => SLOT_WORDS[slot][language];
 export const dayLabel = (date: string, language: Language) => prettyDate(date, LOCALE[language]);

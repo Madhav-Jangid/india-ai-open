@@ -15,7 +15,7 @@ export type Intent =
   | 'unknown';
 
 export type Action =
-  | { type: 'reattempt'; date: string; slot: Slot }
+  | { type: 'reattempt'; date: string; slot: Slot; by?: 'desk' }
   | { type: 'address_update'; line1: string; landmark: string; city: string; pincode: string }
   | { type: 'prepaid' }
   | { type: 'rto'; reason: string }
@@ -33,6 +33,7 @@ export type AgentState = {
   slot?: Slot;
   address: AddressParts;
   askedLandmark?: boolean;
+  wantsAddress?: boolean;
   proposal?: Action;
   outcome?: string;
   lastIntent?: Intent;

@@ -84,6 +84,8 @@ async function converse(...turns: string[]) {
   const ctx = {
     reasonCode: 'CUSTOMER_REFUSED',
     city: 'Pune',
+    brand: 'Plum',
+    amount: 499,
     customerName: 'Asha Verma',
     allowedActions: [...ALL_ACTIONS],
     languages: ALL_LANGUAGES,

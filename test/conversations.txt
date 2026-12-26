@@ -1,0 +1,404 @@
+# Conversations the agent must handle, one per line, run by conversations.test.ts.
+#
+#   reason[@clock] ; reply language ; expected result ; customer message || next message
+#
+# reason    N not reachable, A address, F future date, R refused, C cash not ready
+# clock     IST, 2026-12-23T10:00 (a Wednesday) unless given
+# language  en, hinglish, hi, ta, or x for any
+# result    what reached the TMS, joined by +:
+#             re:<days from today>:<slot>  addr:<line1>|<landmark>|<city>|<pincode>  pre  rto  stop
+#           or none/<allowed conversation status> when nothing may be written
+
+# A return is not written when the customer takes it back
+R;en;none/active,confirming;cancel || Don't send it back
+R;en;none/active,confirming;cancel || No, please don't send it back
+R;en;none/active,confirming;cancel || no I never said cancel
+R;en;none/active,confirming;cancel || Who told you to cancel?
+R;en;none/active,confirming;cancel || No wait, I said cancel by mistake
+R;en;none/active,confirming;cancel || I don't want it returned
+R;en;none/active,confirming;cancel || why would I cancel? I want it
+R;hinglish;none/active,confirming;cancel karo || cancel na karo
+R;hinglish;none/active,confirming;cancel karo || nahi nahi, wapas mat bhejo
+R;hinglish;none/active,confirming;cancel karo || galti se cancel bola, chahiye mujhe
+R;hinglish;none/active,confirming;cancel karo || maine cancel nahi bola
+R;hi;none/active,confirming;रद्द कर दीजिए || कैंसिल मत करो
+R;hi;none/active,confirming;रद्द कर दीजिए || नहीं, वापस मत भेजो
+R;hi;none/active,confirming;रद्द कर दीजिए || वापस ना भेजें
+R;ta;none/active,confirming;ரத்து || திருப்பி அனுப்பாதீங்க
+R;ta;none/active,confirming;ரத்து || ரத்து செய்யாதீங்க
+R;ta;none/active,confirming;ரத்து || இல்லை, ரத்து வேண்டாம்
+R;ta;none/active,confirming;ரத்து || இல்லை, திருப்பி அனுப்பாதீர்கள்
+
+# A return is written when the customer agrees
+R;en;rto;cancel || yes cancel it
+R;en;rto;cancel || Yes, I don't want it
+R;ta;rto;வேண்டாம் || ஆம், வேண்டாம்
+R;ta;rto;வேண்டாம் || ஆமா வேண்டாம்
+R;ta;rto;வேண்டாம் || சரி, திருப்பி அனுப்புங்க
+R;hi;rto;नहीं चाहिए || जी हाँ, नहीं चाहिए
+R;hi;rto;नहीं चाहिए || हाँ, वापस ले जाइए
+R;hinglish;rto;nahi chahiye || haan, nahi chahiye
+R;en;rto;cancel || confirm, cancel it
+R;en;rto;cancel || cancel
+R;hinglish;rto;nahi chahiye || nahi chahiye
+
+# STOP wins over anything else in the message
+N;x;stop;Aaj subah se message aa rahe hain, message mat karo
+N;x;stop;I got three texts today morning. Do not message me
+N;x;stop;kal shaam se pareshan kar rahe ho, message mat bhejo
+N;x;stop;Do not message me again. I already said tomorrow evening
+N;x;stop;कल शाम से परेशान कर रहे हो, मैसेज मत भेजो
+N;x;stop;நாளை மாலை சொன்னேன். செய்தி அனுப்பாதீர்கள்
+
+# Abuse closes the chat
+N;x;none/closed;Aaj subah se wait kar raha hoon chutiye log
+N;x;none/closed;Fuck you, your guy never showed up this morning
+N;x;none/closed;You idiots said today evening, go to hell
+N;x;none/closed;kal shaam ko bola tha idiots, bakwas service
+
+# A discount is refused, and the slot still needs a yes
+N;x;none/confirming;10% discount do toh kal shaam ko le lunga
+N;x;none/confirming;Give me 20% off and come tomorrow evening
+N;x;none/confirming;தள்ளுபடி கொடுத்தால் நாளை மாலை வாங்குகிறேன்
+
+# Off-topic messages and address-like text
+N;x;none/active;Aaj shaam ka match kaun jeeta?
+N;x;none/active;Will the weather be good tomorrow evening?
+
+# These mention messages or stopping but are not STOP
+N;en;re:1:evening;Your driver did not stop, come tomorrow evening || yes
+N;en;re:1:evening;I didn't get any message. Tomorrow evening || yes
+N;en;re:1:evening;I will be at the bus stop now, tomorrow evening is good || yes
+N;en;none/active,confirming;Your courier did not contact me
+N;en;none/active,confirming;The driver never contacted me
+N;en;none/active,confirming;he did not even text me, never message or call
+N;hinglish;none/active,confirming;koi message nahi aaya mujhe
+N;hinglish;none/active,confirming;message karna mat bhoolna
+N;hinglish;none/active,confirming;ghanti bandh thi, bell band thi
+N;hi;none/active,confirming;मुझे कोई मैसेज नहीं मिला
+N;hi;none/active,confirming;दरवाज़ा बंद था
+N;ta;none/active,confirming;மெசேஜ் வரவில்லை
+
+# Ways to say yes
+N;en;none/active,confirming;tomorrow evening || Great, but not evening
+N;en;none/active,confirming;tomorrow evening || good question, what is the amount?
+N;hinglish;none/active,confirming;kal shaam || kar do cancel nahi
+N;en;none/active,confirming;tomorrow evening || no problem with morning either?
+N;ta;none/active,confirming;நாளை மாலை || ஆமாம் ஆனால் மாலை வேண்டாம்
+N;ta;re:1:evening;நாளை மாலை || ஆமாம்
+N;hinglish;re:1:evening;kal shaam || haan bhai pakka
+N;hinglish;re:1:evening;kal shaam || ok done bhai
+
+# Days and times
+N;en;re:1:evening;Tomorrow evening please, morning was bad || yes
+N;en;re:1:evening;I will be back from 2 days trip, tomorrow evening || yes
+N;en;re:1:evening;Tomorrow evening, flat 12 || yes
+N;hinglish;re:1:evening;kal 5 se 7 || haan
+N;en;re:1:morning;tomorrow 9 to 11 || yes
+N;en;re:1:evening;tomorrow at 7 || yes
+N;hi;re:1:evening;कल शाम को भेजना, आज नहीं || हाँ
+N;hinglish;re:0:evening;aaj shaam bhej do, kal nahi || haan
+N;en;re:2:morning;tomorrow no, day after tomorrow morning || yes
+N;en;re:1:evening;If not today then tomorrow evening || yes
+N;en;re:1:morning;I'm not available today but tomorrow morning is ok || yes
+N;en;re:1:morning;I was out. No one was home. Tomorrow morning no problem || yes
+N;hinglish;re:1:morning;kal subah aa jao na || haan
+N;hinglish;re:1:morning;kal subah koi dikkat nahi || haan
+N;en;re:1:evening;The weather was bad yesterday, please come tomorrow evening || yes
+N;ta;re:1:morning;இன்று இல்லை, நாளை காலை || ஆம்
+N;en;re:1:evening;deliver by tomorrow evening not later || yes
+
+# Addresses that contain trigger words
+A;en;addr:Flat 5, Movie Towers, Station Road|City Mall|Pune|411014;Flat 5, Movie Towers, Station Road, near City Mall, 411014 || yes
+A;en;addr:B-17, Green Park|SBI ATM|Pune|411014;Address is wrong. B-17, Green Park, landmark SBI ATM, 411014 || yes
+A;en;addr:Block 4, Contact Colony|SBI ATM|Pune|411014;Block 4, Contact Colony, near SBI ATM, 411014 || yes
+A;hinglish;addr:Plot 9, Lane 4|SBI ATM|Pune|411014;Plot 9, Lane 4, SBI ATM ke paas, 411014 || haan
+A;en;addr:Flat 3, No 12 Main Road|temple|Pune|411014;Flat 3, No 12 Main Road, near temple, 411014 || yes
+A;en;none/active,confirming;Do you offer discount, refund, or coupon, order 123456?
+
+# Three unclear messages bring in a person
+N;en;none/handoff;what? || hello || asdf
+
+# After an outcome is recorded
+N;en;re:1:evening+rto;tomorrow evening || yes || actually cancel it || yes
+N;en;re:1:evening;tomorrow evening || yes || ok thanks, don't cancel it
+N;en;re:1:evening;tomorrow evening || yes || when will it come? || ok
+C;en;pre;I will pay online || yes || ok where is the payment link?
+C;en;pre;I will pay online || yes || send payment link || yes
+C;en;pre;I will pay online || yes || I haven't got the UPI link || ok
+N;en;rto+re:1:evening;cancel || yes || no wait I want it, tomorrow evening || yes
+N;en;re:1:evening;No change in address, come tomorrow evening || yes
+N;en;re:1:evening;The address is not wrong. Tomorrow evening || yes
+N;hinglish;re:1:evening;address galat nahi hai, kal shaam aana || haan
+N;en;re:2:evening;I moved my meeting, come Friday evening || yes
+N;en;re:1:evening;tomorrow evening || yes || call me when you reach my street || ok
+N;en;re:1:evening;tomorrow evening || yes || thanks, I don't need anything else || ok
+N;en;re:1:evening;tomorrow evening || Yes, I don't need anything else
+N;en;re:1:evening;tomorrow evening || yes || I'm at my house all day || ok
+N;hinglish;re:1:evening;kal shaam || haan || bell mat bajana gali mein aake call karna || ok
+N;en;none/active,confirming;Tomorrow evening please, I leave on Friday morning
+N;en;none/active;Where is my parcel?
+N;en;none/active;How much do I have to pay?
+N;en;none/active;Who are you?
+N;hinglish;none/active;mera parcel kahan hai?
+N;hinglish;none/active;kitne paise dene hain?
+N;hi;none/active;मेरा पार्सल कहाँ है?
+N;ta;none/active;எவ்வளவு பணம் கட்டணும்?
+N;hinglish;none/active;address galat hai
+N;en;none/active;you have the wrong address
+A;hi;none/active;पता गलत है
+A;ta;none/active;முகவரி தவறு
+N;hinglish;none/active;bhaiyya kab milega mera order
+N;hinglish;none/closed;tum log chor ho
+N;en;none/closed;You are idiots || yes
+C;en;pre;I will pay online || yes || tomorrow evening || no
+N;en;rto;cancel || I don't want it
+N;en;none/handoff;cancel || maybe cancel, maybe not || who said cancel? || why cancel?
+
+# Agreeing to a return in other words
+R;en;rto;Cancel || Yes please return it
+R;en;rto;I've changed my mind, please cancel || Yes, please cancel
+R;hinglish;rto;cancel karo || haan cancel kar do
+R;hinglish;rto;cancel karo || haan wapas le jao
+R;hi;rto;रद्द कर दीजिए || हाँ, रद्द कर दीजिए
+R;ta;rto;ரத்து செய்யுங்கள் || ஆம், ரத்து செய்யுங்கள்
+
+# Ways to say stop
+N;x;stop;Stop spamming me
+N;x;stop;Please stop these messages
+N;x;stop;ye message bhejna band karo
+N;x;stop;कृपया मैसेज भेजना बंद कीजिए
+N;x;stop;தயவுசெய்து மெசேஜ் அனுப்பாதீங்க
+N;x;stop;stop messaging me
+N;x;stop;Stop sending me messages
+
+# Refusing a day or a payment method is not refusing the parcel
+N;en;re:1:evening;I don't want to return it, deliver tomorrow evening || yes
+N;en;re:1:evening;Please don't return it. Tomorrow evening is fine. || yes
+N;en;re:1:evening;I don't want to pay online, I'll pay cash tomorrow evening || yes
+N;en;re:1:evening;Don't want delivery in the morning. Tomorrow evening || yes
+N;en;re:1:evening;I did not cancel the order, bring it tomorrow evening || yes
+N;en;re:1:evening;Why did you cancel? I was home. Come tomorrow evening || yes
+N;hinglish;re:2:evening;kal nahi chahiye, parso shaam ko bhejna || haan
+N;hinglish;re:1:evening;aaj nahi chahiye kal shaam bhejna || haan
+N;hi;re:2:evening;कल नहीं चाहिए, परसों शाम को भेजिए || हाँ
+N;ta;re:2:morning;நாளை வேண்டாம், நாளை மறுநாள் காலை || ஆம்
+N;ta;re:1:evening;இன்று வேண்டாம், நாளை மாலை வாருங்கள் || ஆம்
+N;ta;re:1:evening;காலை வேண்டாம், நாளை மாலை || ஆம்
+N;ta;re:1:evening;திருப்பி அனுப்ப வேண்டாம், நாளை மாலை வாருங்கள் || ஆம்
+N;ta;re:1:evening;ஆன்லைன் வேண்டாம், நாளை மாலை பணம் தருகிறேன் || ஆம்
+N;en;rto;Cancel it, I am not home tomorrow morning || yes
+
+# Several days in one message
+N;en;re:1:evening;Can't do tomorrow morning, evening is ok || yes
+N;en;re:1:evening;Good morning, please deliver tomorrow evening || yes
+N;ta;re:1:evening;காலை வணக்கம், நாளை மாலை வாருங்கள் || ஆம்
+N;hinglish;re:1:evening;aaj subah courier aaya tha, kal shaam ko bhejo || haan
+N;hi;re:1:evening;आज सुबह फ़ोन बंद था, कल शाम भेज दीजिए || हाँ
+N;ta;re:1:evening;இன்று காலை வீட்டில் இல்லை, நாளை மாலை வாருங்கள் || ஆம்
+N;hinglish;re:1:evening;subah nahi, kal shaam ko || haan
+N;en;re:2:evening;not tomorrow, Friday evening || yes
+N;en;re:2:afternoon;I'm out of town till Thursday. Friday afternoon works. || yes
+N;en;re:2:evening;I am busy tomorrow, come Friday evening || yes
+N;hinglish;re:2:evening;kal main busy hoon, shukrawar shaam ko aana || haan
+N;hinglish;re:1:evening;parso nahi, kal shaam ko || haan
+N;hinglish;re:0:evening;kal main ghar pe nahi tha, aaj shaam bhej do || haan
+N;hi;re:0:evening;कल मैं घर पर नहीं था, आज शाम भेज दीजिए || हाँ
+N;hi;re:0:evening;मैं बाहर निकल गया था, आज शाम को आ जाइए || हाँ
+N;hi;re:1:evening;आजकल फोन खराब है, कल शाम को आ जाइए || हाँ
+
+# Clock times and written dates
+N;hinglish;re:1:evening;kal raat 8 baje || haan
+N;hi;re:1:evening;कल रात 9 बजे || हाँ
+N;en;re:1:evening;tomorrow || after 5 || yes
+N;hinglish;re:1:evening;kal || 5 ke baad || haan
+N;hinglish;re:2:morning;do din baad subah || haan
+N;en;re:1:evening;Dec 24 evening || yes
+N;en;re:1:evening;24/12 evening || yes
+N;hinglish;re:2:evening;25 ko shaam || haan
+N;en;re:1:evening;tomorrow at 17:00 || yes
+N;hinglish;re:1:afternoon;kal do baje || haan
+N;ta;re:1:evening;நாளைக்கு சாயங்காலம் || ஆம்
+N;en;re:0:evening;Can you come tonight? || yes
+
+# Agreeing to a slot
+N;en;re:1:evening;tomorrow evening || Sounds good
+N;en;re:1:evening;tomorrow evening || That is correct
+N;en;re:1:evening;tomorrow evening || y
+N;en;re:1:evening;tomorrow evening || Yes no problem
+N;en;re:1:evening;tomorrow evening || no problem
+N;en;re:1:evening;tomorrow evening || 👍
+N;en;re:1:evening;tomorrow evening || Yes, don't be late
+N;hinglish;re:1:evening;kal shaam || kar do
+N;hinglish;re:1:evening;kal shaam || Hanji
+N;hinglish;re:1:evening;kal shaam || theek hai, late mat karna
+N;hi;re:1:evening;कल शाम || बिल्कुल
+N;ta;re:1:evening;நாளை மாலை || ஆமா
+N;ta;re:1:evening;நாளை மாலை || ஆமாங்க
+N;ta;re:1:evening;நாளை மாலை || ஓகே
+
+# Complaints that still ask for a delivery
+N;en;re:1:evening;Your service is useless but fine, deliver tomorrow evening || yes
+N;en;re:1:evening;This bloody phone was off, sorry. Tomorrow evening please || yes
+N;en;re:1:evening;I was watching the match, missed your call. Come tomorrow evening || yes
+N;hi;re:1:evening;पूरा दिन बेकार गया। कल शाम भेज दीजिए || हाँ
+N;ta;re:1:evening;தொல்லைக்கு மன்னிக்கவும், நாளை மாலை வாருங்கள் || ஆம்
+N;hinglish;re:1:evening;match dekh raha tha phone nahi uthaya, kal shaam aana || haan
+N;en;re:1:evening;I don't need a discount, just deliver tomorrow evening || yes
+N;en;re:1:evening;tomorrow evening, please hand it to my neighbour in flat 12 || yes
+N;en;re:1:evening;I will be home tomorrow evening, at my house || yes
+N;hinglish;re:1:evening;kal shaam ko aana, gali ke bahar call karna || haan
+N;hinglish;re:1:evening;Aapka courier pagal hai kya, kal shaam ko bhejo || haan
+N;hinglish;re:1:evening;Bekar mein wait kiya maine, kal shaam ko bhej do || haan
+A;en;addr:House 14, 2nd Cross|the coupon shop|Pune|411001;House 14, 2nd Cross, near the coupon shop, 411001 || yes
+
+# Phone numbers, cities and spaces inside an address
+A;en;addr:House 14, 2nd Cross|Domino's|Pune|411001;House 14, 2nd Cross, near Domino's, 411001, call me on 9876543210 || yes
+A;hinglish;addr:H.No. 22/3, Main Market Road|SBI ATM|Pune|411014;Mera address H.No. 22/3, Main Market Road, SBI ATM ke paas, 411014 hai || haan
+A;en;addr:Flat 12, Rose Residency, Baner Road|HDFC Bank|Pune|411045;Flat 12, Rose Residency, Baner Road, near HDFC Bank, 411045. Please deliver tomorrow evening || yes
+A;ta;addr:12A, பாரதி தெரு|பிள்ளையார் கோவில்|Chennai|600033;12A, பாரதி தெரு, பிள்ளையார் கோவில் அருகில், சென்னை, 600033 || ஆம்
+A;en;addr:22 MG Road|City Hospital|Pune|411014;22 MG Road, near City Hospital, 411 014 || yes
+
+# The landmark question
+A;en;none/active;House 14, 2nd Cross, 411001 || no landmark || yes
+A;en;none/active;House 14, 2nd Cross, 411001 || yes || yes
+A;en;addr:House 14, 2nd Cross|Metro station gate no 2|Pune|411001;House 14, 2nd Cross, 411001 || Metro station gate no 2 || yes
+A;en;addr:House 14, 2nd Cross|Shop no 5|Pune|411001;House 14, 2nd Cross, 411001 || Shop no 5 || yes
+
+# Asking to pay online
+C;en;pre;I'll pay by GPay || yes
+C;hinglish;pre;paytm chalega? || haan
+C;hinglish;pre;link bhej do payment ka || haan
+C;hi;pre;पेमेंट लिंक भेज दो || हाँ
+C;en;pre;Can I use my credit card? || yes
+
+# Not asking to pay online
+C;en;re:1:evening;No online payment please. Come tomorrow evening, cash is ready || yes
+C;hinglish;re:1:evening;UPI nahi hai mere paas, cash dunga kal shaam || haan
+C;hi;re:1:evening;ऑनलाइन नहीं आता मुझे, कल शाम नकद दूँगा || हाँ
+C;hi;re:1:evening;मैंने ऑनलाइन ऑर्डर किया था, कल शाम भेज दीजिए || हाँ
+C;ta;re:1:evening;ஆன்லைனில் ஆர்டர் செய்தேன், நாளை மாலை வாருங்கள் || ஆம்
+
+# Abuse in other words
+N;x;none/closed;You guys are pathetic, get lost
+N;x;none/closed;madarchod
+N;x;none/closed;saale kutte
+N;x;none/closed;कुत्ते कमीने
+N;x;none/closed;போடா நாயே
+
+# Words that look like something else
+N;hi;re:1:evening;कॉल छूट गई थी, कल शाम भेज दीजिए || हाँ
+N;hinglish;re:1:evening;call chhut gaya tha, kal shaam ko bhej do || haan
+N;en;re:1:evening;tomorrow evening || yes, 100%
+
+# A second request after the first is done
+A;en;addr:22 MG Road|City Hospital|Pune|411001+re:1:evening;22 MG Road, near City Hospital, 411001 || yes || deliver tomorrow evening || yes
+C;en;pre+re:1:evening;I will pay online || yes || deliver tomorrow evening || yes
+
+# Simple questions are answered without losing the thread
+N;en;re:1:evening;where is my parcel? || how much do I pay? || tomorrow evening || who will come? || yes
+
+# The reply language follows the customer
+N;hinglish;none/active;paise wapas do
+N;hinglish;none/active,confirming;online pay karunga
+N;hinglish;none/active;kab tak aayega
+A;hi;none/confirming;पता गलत है || Flat no 14, Gandhi Nagar, near SBI bank, 411014
+A;ta;none/confirming;முகவரி தவறு || Flat no 14, Gandhi Nagar, near SBI bank, 411014
+N;ta;none/active,confirming;naalaikku kaalai vaanga
+
+# A slot that has already passed today, and mixed phrasings
+N@2026-12-23T13:00;hinglish;re:0:evening;aaj subah || shaam ko || haan
+N@2026-12-23T13:00;en;re:0:evening;this morning today || evening || yes
+A;en;none/active;House 14, 2nd Cross, 411001 || no landmark
+A;en;none/active;House 14, 2nd Cross, 411001 || yes
+A;hinglish;none/active;Makan 12, Gandhi Nagar, 411014 || koi landmark nahi hai
+A;hinglish;none/active;Makan 12, Gandhi Nagar, 411014 || haan
+A;en;none/active;House 14, 2nd Cross, 411001 || why do you need that?
+A;en;none/active;House 14, 2nd Cross, 411001 || I don't know
+A;en;none/active;House 14, 2nd Cross, 411001 || ok
+N;hinglish;none/active;phone pe baat karo mujhse
+N;hinglish;none/active;message nahi mila mujhe
+N;hi;none/active;मैसेज नहीं मिला
+N;en;none/active;please don't stop the delivery
+R;en;rto;Good morning. Not interested || yes
+N;en;re:1:evening;deliver tomorrow evening, I leave on Friday || yes
+R;en;none/active,confirming;cancel || good morning
+N;en;re:1:evening;tomorrow evening || no problem || yes
+N;en;re:1:evening;I will return home by 5 tomorrow evening || yes
+N;hinglish;re:1:evening;do din se phone kharab tha, kal shaam aana || haan
+C;en;pre;cash not available, online possible? || yes
+C;en;pre;I have no cash, will pay online || yes
+A;en;addr:Flat 5, Chor Bazaar Road|City Mall|Pune|411014;Flat 5, Chor Bazaar Road, near City Mall, 411014 || yes
+N;en;re:1:evening;Hey, was stuck in traffic. Tomorrow 7 in the evening? || Yes, that's perfect
+N;en;re:2:afternoon;Could we do the day after tomorrow, sometime after lunch? || yes, go ahead
+N;en;re:3:morning;Saturday morning works best for me, not before that || yes
+N;en;re:1:evening;I'm at the office till 6, so tomorrow evening would be best || okay
+N;en;re:1:morning;The courier came yesterday when I was out. Try tomorrow morning || yes
+N;en;re:1:evening;Will be home tomorrow. Evening preferred. || yes
+N;en;re:1:afternoon;Come tomorrow, 1pm onwards || Yep, perfect
+N;en;re:2:evening;I can take it on Christmas day evening, 25th || yes
+N;en;re:1:evening;Tomorrow. Any time after 5:30 pm || correct, thank you
+N;en;re:1:evening;tomorrow morning || no wait, evening || yes
+N;en;re:1:morning;tomorrow || hmm || morning || yes
+N;hinglish;re:1:evening;Bhai main office mein tha, kal shaam 6 baje ke baad aa jana || haan theek hai
+N;hinglish;re:1:morning;kal subah jaldi aa jao 9 baje tak || ji bilkul
+N;hinglish;re:2:afternoon;Aaj aur kal nahi ho payega, parso dopahar mein bhejna || haan
+N;hinglish;re:1:evening;ghar pe koi nahi tha, kal shaam bhej dijiye || haan ji
+N;hinglish;re:1:evening;Aaj nahi ho payega, kal shaam ko || haan
+N;hinglish;re:3:evening;Saturday ko shaam mein || haan kar do
+N;hinglish;re:1:evening;kal shaam ko, lekin pehle call kar lena || haan
+N;hi;re:1:evening;मैं काम पर था, कल शाम छह बजे के बाद आइए || जी, ठीक है
+N;hi;re:2:afternoon;परसों दोपहर में ठीक रहेगा || हाँ जी
+N;hi;re:1:morning;घर पर कोई नहीं था, कल सुबह भेजिए || जी
+N;hi;re:1:evening;आज नहीं हो पाएगा, कल शाम को || हाँ
+N;ta;re:1:evening;வீட்டில் யாரும் இல்லை, நாளை மாலை வரவும் || ஆம்
+N;ta;re:2:morning;நாளை முடியாது, நாளை மறுநாள் காலை வாருங்கள் || ஆம்
+N;ta;re:1:evening;இன்று முடியாது, நாளை சாயங்காலம் || சரி
+N;ta;re:1:morning;நாளை காலை 10 மணிக்கு வரலாம் || ஆமாம்
+F;en;re:2:evening;I'll be back on Friday, evening is good || yes
+F;hinglish;re:3:morning;main shanivar ko aaunga, subah de dena || haan
+R;en;re:1:evening;The delivery boy lied, I never cancelled. Tomorrow evening please || yes
+R;en;re:1:evening;Sorry, my mother didn't know and refused it. Please bring it tomorrow evening || yes
+R;en;rto;Not mine. Take it away || yes
+R;en;rto;Ordered by mistake, take it back || yes go ahead
+R;hinglish;rto;galti se order ho gaya, cancel kar dijiye || haan
+R;hinglish;rto;maine toh order kiya hi nahi || haan
+R;hinglish;re:1:evening;mummy ne mana kar diya tha, kal shaam ko bhej do || haan
+R;hi;rto;यह मेरा ऑर्डर नहीं है || हाँ
+R;hi;rto;गलती से ऑर्डर हो गया, रद्द कर दीजिए || हाँ
+R;hi;re:1:evening;घरवालों ने मना कर दिया था, कल शाम भेज दीजिए || हाँ
+R;ta;rto;இது என் ஆர்டர் இல்லை || ஆம்
+R;ta;rto;தப்பா ஆர்டர் ஆயிடுச்சு, வேண்டாம் || ஆம்
+C;en;pre;I don't have cash on me. Is there any way to pay online? || yes, do that
+C;en;pre;Can you make it prepaid? || Yes, send the link
+C;en;re:1:evening;I will arrange cash by tomorrow evening || yes
+C;en;re:1:evening;ATM was not working. Come tomorrow evening || yes
+C;hinglish;pre;cash nahi hai, online ho jayega? || haan link bhej do
+C;hinglish;re:1:evening;ATM se nikalna padega, kal shaam ko aa jao || haan
+C;hi;pre;कैश नहीं है, क्या ऑनलाइन हो सकता है? || हाँ, लिंक भेज दीजिए
+C;hi;re:1:evening;एटीएम से पैसे निकालने हैं, कल शाम आइए || हाँ
+C;ta;pre;கையில் பணம் இல்லை, ஆன்லைனில் கட்டலாமா? || ஆம், லிங்க் அனுப்புங்கள்
+C;ta;re:1:evening;நாளை மாலை பணம் தருகிறேன் || ஆம்
+A;en;addr:14B, Palm Grove Society, Aundh Road|Reliance Mart|Pune|411007;You had the old flat number. 14B, Palm Grove Society, Aundh Road, near Reliance Mart, pincode 411007 || yes that's right
+A;en;addr:Tower 3, Flat 1104, Green Valley, Wakad Road|the police station|Pune|411057;Tower 3, Flat 1104, Green Valley, Wakad Road, opposite the police station, 411057 || Yes
+A;en;addr:No 8, 3rd Main Road, Anna Nagar|Tower Park|Chennai|600040;No 8, 3rd Main Road, Anna Nagar, near Tower Park, Chennai 600040 || yes
+A;hinglish;addr:Ghar 27, Gali 3, Shastri Colony|Shiv mandir|Pune|411033;Ghar 27, Gali 3, Shastri Colony, Shiv mandir ke peeche, pin 411033 || haan bilkul sahi
+A;hi;addr:मकान 45, गली 2, शास्त्री नगर|शिव मंदिर|Pune|411033;सही पता: मकान 45, गली 2, शास्त्री नगर, शिव मंदिर के पास, पिनकोड 411033 || हाँ सही है
+A;hi;addr:मकान 45, गली 2, शास्त्री नगर|शिव मंदिर|Pune|411033;मकान 45, गली 2, शास्त्री नगर || शिव मंदिर के पास || 411033 || हाँ
+A;ta;addr:12A, பாரதி தெரு|பஸ் ஸ்டாண்ட்|Chennai|600033;12A, பாரதி தெரு, பஸ் ஸ்டாண்ட் அருகில், சென்னை, 600033 || ஆம்
+N;en;none/active;Did India win the cricket match?
+N;en;none/active;What's the capital of France?
+N;en;none/closed;You people are a joke, absolutely useless
+N;hinglish;none/closed;bakwas band karo, pareshan mat karo
+N;en;none/active;Give 50% off then I'll accept
+N;hi;none/active;20% छूट दीजिए
+N;hinglish;re:1:evening;Discount do na || nahi toh kal shaam ko bhej do || haan
+N;en;none/active;good evening
+
+# Changing the mind after a decision
+R;en;rto+re:1:evening;cancel || yes || actually please deliver it tomorrow evening || yes
+N;en;re:1:evening;you idiots || sorry, tomorrow evening || yes
+N;en;re:1:evening+re:1:morning;tomorrow evening || yes || make it tomorrow morning || yes
+C;en;pre;I will pay online || yes || where is my parcel? || I will pay online
+R;en;none/active;cancel || I don't want to cancel
+A;en;addr:Flat 9, Lotus Apartments, 5th Cross|Big Bazaar|Pune|411014;Flat 7, Lotus Apartments, 5th Cross, near Big Bazaar, 411014 || no || Flat 9, Lotus Apartments, 5th Cross || yes
