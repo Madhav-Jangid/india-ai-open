@@ -47,6 +47,13 @@ const describe = (a: Action) => (a.type === 'reattempt' ? `${a.type} ${a.date} $
 // jsonb does not keep key order, so sort before comparing.
 const fingerprint = (a: Action) => JSON.stringify(Object.entries(a).sort());
 
+// Unfinished writes that a new decision makes wrong. A return and a delivery rule
+// each other out, while a new address and a new slot can both stand.
+function replacedBy(type: Action['type']): Action['type'][] {
+  if (type === 'opt_out') return ['opt_out'];
+  return type === 'rto' ? ['rto', 'reattempt', 'address_update', 'prepaid'] : [type, 'rto'];
+}
+
 // One idempotency key per decision, stored before the request is sent. Repeating
 // a decision returns the same key. Changing it creates the next version and
 // retires unfinished ones, so a late retry cannot undo the newer choice.
@@ -72,8 +79,9 @@ export async function prepare(
     return same;
 
   await db.query(
-    `UPDATE operations SET status='superseded', updated_at=now() WHERE tenant=$1 AND awb=$2 AND type=$3 AND status IN ('pending','unknown')`,
-    [tenant, awb, action.type],
+    `UPDATE operations SET status='superseded', updated_at=now()
+     WHERE tenant=$1 AND awb=$2 AND type = ANY($3) AND status IN ('pending','unknown')`,
+    [tenant, awb, replacedBy(action.type)],
   );
   const key = `ndr:${ndrId}:${action.type}:v${previous.length + 1}`;
   await db.query(

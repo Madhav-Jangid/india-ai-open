@@ -12,6 +12,9 @@ const RECOVERY_STATUS: Record<Action['type'], string> = {
   opt_out: 'opted_out',
 };
 
+// Writes for one shipment go one at a time, whichever conversation they come from.
+export const writeLock = (tenant: string, awb: string) => `write:${tenant}:${awb}`;
+
 export function recoveryStatus(action: Action, status: OpStatus): string {
   if (action.type === 'opt_out' || status === 'confirmed') return RECOVERY_STATUS[action.type];
   return status === 'unknown' ? 'write_pending' : 'needs_ops';
@@ -53,8 +56,10 @@ export async function performAction(
   action: Action,
 ): Promise<OpStatus> {
   const { tenant, awb, id } = conversation;
-  const operation = await prepare(ctx.db, tenant, awb, shipment.ndr_id, id, action);
-  const status = await send(ctx.db, await ctx.tmsFor(tenant), operation);
+  const status = await ctx.withLock(writeLock(tenant, awb), async () => {
+    const operation = await prepare(ctx.db, tenant, awb, shipment.ndr_id, id, action);
+    return send(ctx.db, await ctx.tmsFor(tenant), operation);
+  });
   applyResult(state, action, status);
   await ctx.setRecovery(tenant, awb, recoveryStatus(action, status));
   return status;

@@ -3,7 +3,7 @@ import { say } from '../agent/replies.ts';
 import { config } from '../config.ts';
 import { clock } from '../lib/dates.ts';
 import { send, type Operation } from '../tms/writeback.ts';
-import { applyResult, recoveryStatus, resultMessage } from './actions.ts';
+import { applyResult, recoveryStatus, resultMessage, writeLock } from './actions.ts';
 import type { Context } from './context.ts';
 
 export function createFollowups(ctx: Context) {
@@ -50,20 +50,22 @@ export function createFollowups(ctx: Context) {
     const stuck = await db.query<Operation>(
       `SELECT * FROM operations
        WHERE status IN ('pending','unknown') AND updated_at <= now() - make_interval(secs => $1)
-       ORDER BY created_at LIMIT 20`,
+       ORDER BY updated_at LIMIT 20`,
       [olderThanSeconds],
     );
-    for (const { tenant, key, conversation_id } of stuck) {
+    for (const { tenant, awb, key, conversation_id } of stuck) {
       await ctx.withLock(conversation_id, async () => {
-        // Read again: a newer decision may have replaced it while we waited.
-        const [operation] = await db.query<Operation>('SELECT * FROM operations WHERE tenant=$1 AND key=$2', [
-          tenant,
-          key,
-        ]);
-        if (!['pending', 'unknown'].includes(operation.status)) return;
-
-        const status = await send(db, await ctx.tmsFor(tenant), operation);
-        if (status === 'unknown') return;
+        const result = await ctx.withLock(writeLock(tenant, awb), async () => {
+          // Read again: a newer decision may have replaced it while we waited.
+          const [operation] = await db.query<Operation>('SELECT * FROM operations WHERE tenant=$1 AND key=$2', [
+            tenant,
+            key,
+          ]);
+          if (!['pending', 'unknown'].includes(operation.status)) return null;
+          return { operation, status: await send(db, await ctx.tmsFor(tenant), operation) };
+        });
+        if (!result || result.status === 'unknown') return;
+        const { operation, status } = result;
 
         const conversation = await ctx.conversation(conversation_id);
         const state = { ...conversation.state };

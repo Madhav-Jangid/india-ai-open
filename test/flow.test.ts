@@ -145,6 +145,23 @@ test('STOP on an old chat still counts after a newer one replaced it', async () 
   assert.equal(c.writes('opt-out').length, 1);
 });
 
+test('an unconfirmed booking is not re-sent after a later return', async () => {
+  const c = await start();
+  await c.say('tomorrow evening');
+  app.tms.faults.failRequests = 5;
+  await c.say('yes');
+  await app.service.desk.setOwner(c.id, 'human', 'ops');
+  assert.equal(
+    await app.service.desk.resolve(c.id, { type: 'rto', reason: 'Customer asked' }, 'ops'),
+    'confirmed',
+  );
+  await app.service.followups.reconcile(0);
+  assert.deepEqual(
+    c.writes().map((w) => w.action),
+    ['rto'],
+  );
+});
+
 test('one reminder, then hand over to ops', async () => {
   const c = await start();
   assert.equal(await app.service.followups.remind(c.id, 0), 'reminded');
