@@ -23,7 +23,7 @@ Dataset: 300 pilot conversations. TMS: in-process mock. Model fallback: off (rul
 | hi | 69/69 | 100.0% |
 | ta | 49/49 | 100.0% |
 
-- Replies in the customer's language: 484/484 (100.0%)
+- Replies in the customer's language: 485/485 (100.0%)
 - Replies offering money off or a refund: 0
 - Duplicate TMS writes: 0
 
