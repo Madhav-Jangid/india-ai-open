@@ -234,7 +234,7 @@ async function handleAddress(turn: Turn): Promise<Reply | null> {
     state.askedLandmark = true;
     return reply(turn, 'ask_landmark');
   }
-  return propose(turn, { type: 'address_update', line1, landmark, city: ctx.city, pincode });
+  return propose(turn, { type: 'address_update', line1, landmark, city: state.address.city ?? ctx.city, pincode });
 }
 
 function handleReattempt(turn: Turn): Reply {

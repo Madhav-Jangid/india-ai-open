@@ -76,3 +76,9 @@ test('a delivery slot that already ended today is not offered', () => {
   assert.equal(slotOver('2026-12-26', 'evening', fivePm), false);
   assert.equal(slotOver('2026-12-28', 'morning', fivePm), false);
 });
+
+test('a new city is kept apart from the street line', () => {
+  const parts = parseAddress('Flat 4, 12 Lake View Road, near SBI ATM, Bengaluru, pincode 560038', 'Mumbai');
+  assert.equal(parts.line1, 'Flat 4, 12 Lake View Road');
+  assert.equal(parts.city, 'Bengaluru');
+});

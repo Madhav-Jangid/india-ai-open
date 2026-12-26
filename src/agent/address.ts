@@ -3,6 +3,16 @@ import type { AddressParts } from '../types.ts';
 const STREET_WORD =
   /\b(flat|house|plot|door|floor|sector|street|road|lane|cross|nagar|colony|apartments?|society|block|gali|makan|villa|enclave|vihar|marg)\b|मकान|गली|नगर|कॉलोनी|தெரு|நகர்/i;
 
+// Lets a customer move the parcel to another city without it landing in the street line.
+const CITIES = new Set([
+  ...(
+    'ahmedabad bengaluru bangalore bhopal chandigarh chennai coimbatore delhi faridabad ghaziabad gurgaon ' +
+    'gurugram hyderabad indore jaipur kanpur kochi kolkata lucknow ludhiana mumbai nagpur noida patna pune ' +
+    'surat thane vadodara visakhapatnam'
+  ).split(' '),
+  'new delhi',
+]);
+
 const PIN_WORD = String.raw`(?:pin\s*-?\s*code|pincode|pin|पिन\s*कोड|பின்\s*கோடு)`;
 
 export function parsePincode(text: string, expecting = false): string | null {
@@ -34,10 +44,15 @@ export function parseAddress(text: string, city = ''): AddressParts {
     .replace(/^.*?(?:\bit is\b|पता\s*(?:है)?\s*:|முகவரி\s*:)\s*/i, '');
 
   let landmark: string | undefined;
+  let newCity: string | undefined;
   const lines: string[] = [];
   for (const raw of body.split(/[,;\n]/)) {
     const segment = raw.trim().replace(/[\s.।]+$/, '');
     if (!segment || segment.toLowerCase() === city.toLowerCase()) continue;
+    if (CITIES.has(segment.toLowerCase())) {
+      newCity = segment;
+      continue;
+    }
     const match = LANDMARK_PATTERNS.map((re) => segment.match(re)).find(Boolean);
     if (match) landmark = match[1].replace(/^(is|:)\s*/i, '').trim();
     else lines.push(segment);
@@ -50,7 +65,7 @@ export function parseAddress(text: string, city = ''): AddressParts {
   if (inline) [line1, landmark] = [inline[1], inline[2].trim()];
   // A real street line has a number or a street word. "Sorry, hai" has neither.
   const isStreetLine = line1.length >= 8 && (/\d/.test(line1) || (lines.length >= 2 && STREET_WORD.test(line1)));
-  return { line1: isStreetLine ? line1 : undefined, landmark, pincode };
+  return { line1: isStreetLine ? line1 : undefined, landmark, pincode, ...(newCity && { city: newCity }) };
 }
 
 export function looksLikeAddress(text: string): boolean {

@@ -24,7 +24,7 @@ export type Action =
 export type ConversationStatus =
   'active' | 'confirming' | 'writing' | 'resolved' | 'closed' | 'handoff' | 'opted_out';
 
-export type AddressParts = { line1?: string; landmark?: string; pincode?: string };
+export type AddressParts = { line1?: string; landmark?: string; city?: string; pincode?: string };
 
 export type AgentState = {
   status: ConversationStatus;
