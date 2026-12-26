@@ -56,7 +56,7 @@ export function createContext(db: Db) {
 
   async function ensureTenant(apiKey: string): Promise<string> {
     const id = hash(apiKey);
-    await db.query('INSERT INTO tenants (id, key_enc) VALUES ($1,$2) ON CONFLICT (id) DO NOTHING', [
+    await db.query('INSERT INTO tenants (id, key_enc) VALUES ($1,$2) ON CONFLICT (id) DO UPDATE SET key_enc=$2', [
       id,
       encrypt(apiKey),
     ]);
