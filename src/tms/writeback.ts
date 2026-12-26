@@ -1,7 +1,7 @@
 import type { Db } from '../db/index.ts';
-import { log } from '../lib/privacy.ts';
+import { hash, log } from '../lib/privacy.ts';
 import type { Action } from '../types.ts';
-import { TmsError, type TmsClient } from './client.ts';
+import { TmsError, type TmsClient, type WriteOptions } from './client.ts';
 
 export type OpStatus = 'pending' | 'confirmed' | 'unknown' | 'failed' | 'superseded';
 
@@ -13,6 +13,7 @@ export type Operation = {
   type: Action['type'];
   action: Action;
   status: OpStatus;
+  attempts: number;
 };
 
 export async function recordEvent(db: Db, tenant: string, awb: string, type: string, actor: string, detail = '') {
@@ -27,8 +28,10 @@ export async function recordEvent(db: Db, tenant: string, awb: string, type: str
 
 export function toRequest(action: Action): [path: string, body: unknown] {
   switch (action.type) {
-    case 'reattempt':
-      return ['reattempt', { date: action.date, slot: action.slot, note: 'Confirmed by customer on chat' }];
+    case 'reattempt': {
+      const note = action.by === 'desk' ? 'Booked by the NDR desk' : 'Confirmed by customer on chat';
+      return ['reattempt', { date: action.date, slot: action.slot, note }];
+    }
     case 'address_update':
       return [
         'address',
@@ -44,8 +47,8 @@ export function toRequest(action: Action): [path: string, body: unknown] {
 }
 
 const describe = (a: Action) => (a.type === 'reattempt' ? `${a.type} ${a.date} ${a.slot}` : a.type);
-// jsonb does not keep key order, so sort before comparing.
-const fingerprint = (a: Action) => JSON.stringify(Object.entries(a).sort());
+// jsonb does not keep key order, so sort before comparing. Who booked it does not matter.
+const fingerprint = (a: Action) => JSON.stringify(Object.entries({ ...a, by: null }).sort());
 
 // Unfinished writes that a new decision makes wrong. A return and a delivery rule
 // each other out, while a new address and a new slot can both stand.
@@ -70,41 +73,57 @@ export async function prepare(
     [tenant, awb, action.type],
   );
   const same = previous.find((p) => p.key.startsWith(`ndr:${ndrId}:`));
-  if (
-    same &&
-    same.status !== 'failed' &&
-    same.status !== 'superseded' &&
-    fingerprint(same.action) === fingerprint(action)
-  )
-    return same;
+  const stands = same && !['failed', 'superseded'].includes(same.status);
+  if (stands && fingerprint(same.action) === fingerprint(action) && !(await overruled(db, same))) return same;
 
   await db.query(
     `UPDATE operations SET status='superseded', updated_at=now()
      WHERE tenant=$1 AND awb=$2 AND type = ANY($3) AND status IN ('pending','unknown')`,
     [tenant, awb, replacedBy(action.type)],
   );
-  const key = `ndr:${ndrId}:${action.type}:v${previous.length + 1}`;
+  // The hash keeps a key tied to its content even if our database is ever reset.
+  const content = hash(fingerprint(action)).slice(0, 8);
+  const key = `ndr:${ndrId}:${action.type}:v${previous.length + 1}:${content}`;
   await db.query(
     `INSERT INTO operations (key, tenant, awb, conversation_id, type, action, status) VALUES ($1,$2,$3,$4,$5,$6,'pending')
      ON CONFLICT (tenant, key) DO NOTHING`,
     [key, tenant, awb, conversationId, action.type, JSON.stringify(action)],
   );
   await recordEvent(db, tenant, awb, 'write_attempted', 'system', `${describe(action)} (${key})`);
-  return { key, tenant, awb, conversation_id: conversationId, type: action.type, action, status: 'pending' };
+  return {
+    key,
+    tenant,
+    awb,
+    conversation_id: conversationId,
+    type: action.type,
+    action,
+    status: 'pending',
+    attempts: 0,
+  };
 }
 
-export async function send(db: Db, tms: TmsClient, op: Operation): Promise<OpStatus> {
+// True when a later return cancelled this decision, or this return was cancelled by a
+// later decision. The same choice made again after that has to be sent again.
+async function overruled(db: Db, op: Operation): Promise<boolean> {
+  const later = await db.query(
+    `SELECT 1 FROM operations
+     WHERE tenant=$1 AND awb=$2 AND type <> $3 AND type <> 'opt_out' AND ($3 = 'rto' OR type = 'rto')
+       AND status NOT IN ('failed','superseded')
+       AND created_at > (SELECT created_at FROM operations WHERE tenant=$1 AND key=$4) LIMIT 1`,
+    [op.tenant, op.awb, op.type, op.key],
+  );
+  return later.length > 0;
+}
+
+export async function send(db: Db, tms: TmsClient, op: Operation, options: WriteOptions = {}): Promise<OpStatus> {
   if (op.status === 'confirmed') return 'confirmed';
   const [path, body] = toRequest(op.action);
   let status: OpStatus = 'confirmed';
   let error = '';
   try {
-    await tms.write(op.awb, path, body, op.key);
+    await tms.write(op.awb, path, body, op.key, options);
   } catch (e) {
-    status =
-      e instanceof TmsError && !e.ambiguous && e.status >= 400 && e.status < 500 && e.status !== 429
-        ? 'failed'
-        : 'unknown';
+    status = outcomeOf(e, op);
     error = (e as Error).message.slice(0, 300);
     log('TMS write not confirmed', { key: op.key, status });
   }
@@ -115,4 +134,12 @@ export async function send(db: Db, tms: TmsClient, op: Operation): Promise<OpSta
   if (status !== op.status)
     await recordEvent(db, op.tenant, op.awb, `write_${status}`, 'system', `${describe(op.action)} (${op.key})`);
   return status;
+}
+
+function outcomeOf(error: unknown, op: Operation): OpStatus {
+  if (!(error instanceof TmsError)) return 'unknown';
+  // The TMS answers 409 when the customer has already opted out, which is what we wanted.
+  if (op.type === 'opt_out' && error.status === 409) return 'confirmed';
+  const rejected = error.status >= 400 && error.status < 500 && error.status !== 429;
+  return rejected && !error.ambiguous ? 'failed' : 'unknown';
 }

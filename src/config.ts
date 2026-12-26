@@ -9,7 +9,7 @@ const deployed = env.NODE_ENV === 'production' || Boolean(env.DATABASE_URL || en
 
 if (deployed) {
   for (const name of ['APP_SECRET', 'OPS_PASSWORD', 'DATABASE_URL']) {
-    if (!env[name]) throw new Error(`${name} must be set when deployed`);
+    if (!env[name] || env[name].startsWith('change-me')) throw new Error(`${name} must be set when deployed`);
   }
 }
 
@@ -24,7 +24,7 @@ export const config = {
   publicUrl: trimSlash(env.PUBLIC_URL || env.RENDER_EXTERNAL_URL || ''),
   evalEnabled: env.ENABLE_EVAL_ENDPOINTS === 'true',
   pollSeconds: num(env.POLL_SECONDS, 300),
-  autoStartLimit: num(env.AUTO_START_LIMIT, 25),
+  autoStartLimit: num(env.AUTO_START_LIMIT, 200),
   reminderMinutes: num(env.REMINDER_MINUTES, 30),
   messageCostInr: num(env.MESSAGE_COST_INR, 0),
   tms: {
@@ -32,6 +32,8 @@ export const config = {
     apiKey: env.TMS_API_KEY ?? '',
     requestsPerMinute: num(env.TMS_REQUESTS_PER_MINUTE, 29),
     timeoutMs: num(env.TMS_TIMEOUT_MS, 8000),
+    // How long a customer waits for a write before it moves to background retries.
+    writeDeadlineMs: num(env.TMS_WRITE_DEADLINE_MS, 45_000),
     retryBaseMs: num(env.TMS_RETRY_BASE_MS, 400),
   },
   llm: {

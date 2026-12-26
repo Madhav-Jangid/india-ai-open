@@ -13,7 +13,6 @@ export type Ndr = {
   cod_amount?: number;
   customer: { name: string; phone: string; preferred_language: string | null };
   address: { line1: string; city: string; pincode: string };
-  items?: unknown[];
 };
 
 export class TmsError extends Error {
@@ -39,17 +38,20 @@ export class RateLimiter {
   constructor(perMinute: number) {
     this.perMinute = perMinute;
   }
-  async acquire(priority: Priority): Promise<void> {
+  // Returns false when no slot would free up before the deadline.
+  async acquire(priority: Priority, deadline = Infinity): Promise<boolean> {
     const budget = priority === 'background' ? Math.max(1, Math.floor(this.perMinute * 0.6)) : this.perMinute;
     for (;;) {
       const now = Date.now();
       this.sent = this.sent.filter((t) => now - t < 60_000);
       if (now >= this.pausedUntil && this.sent.length < budget) {
         this.sent.push(now);
-        return;
+        return true;
       }
       const free = this.sent.length >= budget ? this.sent[this.sent.length - budget] + 60_000 : now;
-      await sleep(Math.max(free, this.pausedUntil) - now + 5);
+      const wait = Math.max(free, this.pausedUntil) - now + 5;
+      if (now + wait > deadline) return false;
+      await sleep(wait);
     }
   }
   pause(ms: number): void {
@@ -59,7 +61,8 @@ export class RateLimiter {
 
 const limiters = new Map<string, RateLimiter>();
 
-type Options = { body?: unknown; idempotencyKey?: string; priority?: Priority; attempts?: number };
+export type WriteOptions = { priority?: Priority; attempts?: number; deadlineMs?: number };
+type Options = WriteOptions & { body?: unknown; idempotencyKey?: string };
 
 export function createTmsClient(apiKey: string, baseUrl = config.tms.baseUrl) {
   let limiter = limiters.get(apiKey);
@@ -67,13 +70,15 @@ export function createTmsClient(apiKey: string, baseUrl = config.tms.baseUrl) {
 
   async function request<T = any>(method: 'GET' | 'POST', path: string, opts: Options = {}): Promise<T> {
     const attempts = opts.attempts ?? 5;
+    const deadline = Date.now() + (opts.deadlineMs ?? Infinity);
     let ambiguous = false;
     let last = new TmsError('TMS request not sent', 0, false);
 
-    for (let attempt = 1; attempt <= attempts; attempt++) {
-      await limiter!.acquire(opts.priority ?? 'interactive');
+    for (let attempt = 1; attempt <= attempts && Date.now() < deadline; attempt++) {
+      if (!(await limiter!.acquire(opts.priority ?? 'interactive', deadline))) break;
       let res: Response;
-      let text: string;
+      let body: any;
+      let text = '';
       try {
         res = await fetch(baseUrl + path, {
           method,
@@ -86,19 +91,19 @@ export function createTmsClient(apiKey: string, baseUrl = config.tms.baseUrl) {
           body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
         });
         text = await res.text();
+        if (res.ok) body = text ? JSON.parse(text) : {};
       } catch (error) {
-        // On a timeout or dropped connection the write may still have landed.
+        // On a timeout, dropped connection or garbled reply the write may still have landed.
         ambiguous = true;
         last = new TmsError(`network error on ${method} ${path}: ${(error as Error).message}`, 0, true);
         await backoff(attempt, attempts);
         continue;
       }
 
-      if (res.ok) return (text ? JSON.parse(text) : {}) as T;
+      if (res.ok) return body as T;
 
       if (res.status === 429) {
-        const seconds = Number(res.headers.get('retry-after') ?? 5);
-        limiter!.pause(seconds * 1000);
+        limiter!.pause(retryAfterMs(res.headers.get('retry-after')));
         last = new TmsError(`rate limited on ${path}`, 429, ambiguous);
         continue;
       }
@@ -108,6 +113,9 @@ export function createTmsClient(apiKey: string, baseUrl = config.tms.baseUrl) {
         await backoff(attempt, attempts);
         continue;
       }
+      // With a key, a write that had landed would be replayed as a success, so a
+      // validation error means it never did.
+      if (opts.idempotencyKey && [400, 422].includes(res.status)) ambiguous = false;
       throw new TmsError(`TMS ${res.status} on ${method} ${path}: ${text.slice(0, 200)}`, res.status, ambiguous);
     }
     log('TMS gave up', { method, path, status: last.status });
@@ -120,16 +128,22 @@ export function createTmsClient(apiKey: string, baseUrl = config.tms.baseUrl) {
     listNdr: (status: 'open' | 'closed', page: number, priority: Priority = 'background') =>
       request<any>('GET', `/v1/ndr?status=${status}&page=${page}&per_page=50`, { priority }),
     getNdr: (awb: string) => request<any>('GET', `/v1/ndr?awb=${seg(awb)}`),
-    getShipment: (awb: string) => request<any>('GET', `/v1/shipments/${seg(awb)}`),
     getPincode: (pin: string) => request<any>('GET', `/v1/pincodes/${seg(pin)}`),
-    write: (awb: string, action: string, body: unknown, idempotencyKey: string) =>
-      request<any>('POST', `/v1/shipments/${seg(awb)}/${action}`, { body, idempotencyKey }),
+    write: (awb: string, action: string, body: unknown, idempotencyKey: string, options: WriteOptions = {}) =>
+      request<any>('POST', `/v1/shipments/${seg(awb)}/${action}`, { ...options, body, idempotencyKey }),
     registerWebhook: (url: string) => request('POST', '/v1/webhooks', { body: { url } }),
     createSandboxNdr: (body: unknown) => request<any>('POST', '/v1/sandbox/ndr', { body, attempts: 3 }),
   };
 }
 
 export type TmsClient = ReturnType<typeof createTmsClient>;
+
+// Retry-After is a number of seconds or an HTTP date.
+function retryAfterMs(header: string | null): number {
+  const seconds = header === null ? 5 : Number(header);
+  const ms = Number.isFinite(seconds) ? seconds * 1000 : Date.parse(header!) - Date.now();
+  return Number.isFinite(ms) ? Math.min(60_000, Math.max(0, ms)) : 5000;
+}
 
 async function backoff(attempt: number, attempts: number): Promise<void> {
   if (attempt >= attempts) return;

@@ -1,5 +1,6 @@
 // Runs a confirmed action against the TMS and updates local records to match.
 import { dayLabel, say, slotWord } from '../agent/replies.ts';
+import { config } from '../config.ts';
 import { prepare, send, type OpStatus } from '../tms/writeback.ts';
 import type { Action, AgentState, Language } from '../types.ts';
 import type { Context, Conversation, Shipment } from './context.ts';
@@ -11,9 +12,6 @@ const RECOVERY_STATUS: Record<Action['type'], string> = {
   rto: 'rto',
   opt_out: 'opted_out',
 };
-
-// Writes for one shipment go one at a time, whichever conversation they come from.
-export const writeLock = (tenant: string, awb: string) => `write:${tenant}:${awb}`;
 
 export function recoveryStatus(action: Action, status: OpStatus): string {
   if (action.type === 'opt_out' || status === 'confirmed') return RECOVERY_STATUS[action.type];
@@ -48,6 +46,7 @@ export function resultMessage(action: Action, status: OpStatus, language: Langua
   }
 }
 
+// Call this while holding the shipment's lock.
 export async function performAction(
   ctx: Context,
   conversation: Conversation,
@@ -56,11 +55,14 @@ export async function performAction(
   action: Action,
 ): Promise<OpStatus> {
   const { tenant, awb, id } = conversation;
-  const status = await ctx.withLock(writeLock(tenant, awb), async () => {
-    const operation = await prepare(ctx.db, tenant, awb, shipment.ndr_id, id, action);
-    return send(ctx.db, await ctx.tmsFor(tenant), operation);
-  });
+  const operation = await prepare(ctx.db, tenant, awb, shipment.ndr_id, id, action);
+  // Saved between the two steps, so a crash always leaves a write to recover.
+  if (action.type !== 'opt_out') Object.assign(state, { status: 'writing', outcome: action.type });
+  await ctx.saveState(id, state);
+  const deadlineMs = config.tms.writeDeadlineMs;
+  const status = await send(ctx.db, await ctx.tmsFor(tenant), operation, { deadlineMs });
   applyResult(state, action, status);
   await ctx.setRecovery(tenant, awb, recoveryStatus(action, status));
+  if (state.status === 'handoff') await ctx.event(tenant, awb, 'handoff', 'system', 'the TMS rejected the write');
   return status;
 }

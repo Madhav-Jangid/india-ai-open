@@ -171,6 +171,102 @@ test('one reminder, then hand over to ops', async () => {
   assert.equal(sent.length, 2);
 });
 
+test('a garbled success is retried with the same key', async () => {
+  const c = await start();
+  await c.say('tomorrow evening');
+  app.tms.faults.garble = 1;
+  assert.match(await c.say('yes'), /booked/);
+  assert.equal(c.writes().length, 1);
+});
+
+test('a rejected write is never called done, and goes to the desk', async () => {
+  const c = await start();
+  await c.say('tomorrow evening');
+  app.tms.faults.reject = 1;
+  assert.match(await c.say('yes'), /could not record/);
+  assert.equal((await app.service.shipment(app.tenant, c.awb)).recovery_status, 'needs_ops');
+});
+
+test('two answers sent at the same moment book once', async () => {
+  const c = await start();
+  await c.say('tomorrow evening');
+  await Promise.all([c.say('yes'), c.say('yes'), c.say('yes')]);
+  assert.equal(c.writes().length, 1);
+});
+
+test('the same slot is sent again after a return cancelled it', async () => {
+  const c = await start();
+  for (const text of ['tomorrow evening', 'yes']) await c.say(text);
+  await app.service.desk.setOwner(c.id, 'human', 'ops');
+  await app.service.desk.resolve(c.id, { type: 'rto', reason: 'Customer asked' }, 'ops');
+  await app.service.desk.resolve(c.id, { type: 'reattempt', date: '2026-12-25', slot: 'evening' }, 'ops');
+  assert.deepEqual(
+    c.writes().map((w) => w.action),
+    ['reattempt', 'rto', 'reattempt'],
+  );
+  assert.match(c.writes()[2].body.note, /desk/);
+});
+
+test('a late STOP stops the message about a retried write', async () => {
+  const c = await start();
+  await c.say('tomorrow evening');
+  app.tms.faults.failRequests = 5;
+  await c.say('yes');
+  await c.say('STOP');
+  await app.service.followups.reconcile(0);
+  const sent = await app.db.query('SELECT text FROM messages WHERE conversation_id=$1 ORDER BY id DESC', [c.id]);
+  assert.match(sent[0].text, /not receive any more/);
+});
+
+test('a write that stays unconfirmed is given to the desk', async () => {
+  const c = await start();
+  await c.say('tomorrow evening');
+  app.tms.faults.failRequests = 100;
+  await c.say('yes');
+  for (let i = 0; i < 9; i++) await app.service.followups.reconcile(0);
+  app.tms.faults.failRequests = 0;
+  assert.equal((await app.service.conversation(c.id)).status, 'handoff');
+  await app.db.query(`UPDATE operations SET updated_at = now() - interval '11 minutes' WHERE awb=$1`, [c.awb]);
+  await app.service.followups.reconcile(0);
+  assert.equal((await app.service.conversation(c.id)).status, 'resolved');
+  assert.equal(c.writes().length, 1);
+});
+
+test('the desk hands back: the AI answers the waiting message or asks again', async () => {
+  const c = await start();
+  await c.say('tomorrow morning');
+  await app.service.desk.setOwner(c.id, 'human', 'ops');
+  await app.service.desk.setOwner(c.id, 'ai', 'ops');
+  assert.match(await c.say('yes'), /Which day/, 'the old proposal cannot be confirmed any more');
+
+  await app.service.desk.setOwner(c.id, 'human', 'ops');
+  assert.equal(await c.say('tomorrow evening'), '');
+  await app.service.desk.setOwner(c.id, 'ai', 'ops');
+  assert.match(await c.say('yes'), /booked/);
+});
+
+test('a poll never restarts a chat, and an older attempt never replaces a newer one', async () => {
+  const c = await start({ ndr_id: 'NDR-NEW', attempted_at: '2026-12-24T04:00:00Z' });
+  await c.say('tomorrow evening');
+  app.tms.add({ awb: c.awb, ndr_id: 'NDR-OLD', attempted_at: '2026-12-22T04:00:00Z' });
+  await app.service.ingestion.handleWebhook(app.tenant, { awb: c.awb });
+  assert.match(await c.say('yes'), /booked/);
+  assert.equal((await app.service.shipment(app.tenant, c.awb)).ndr_id, 'NDR-NEW');
+});
+
+test('a brand that forbids returns never offers one', async () => {
+  const brand = 'No Returns Co';
+  await app.db.query(
+    `INSERT INTO brands (name, tone, allowed_actions, languages, reminder_enabled) VALUES ($1,'formal',$2,$3,true)`,
+    [`${app.tenant}:${brand}`, JSON.stringify(['reattempt', 'opt_out']), JSON.stringify(['en'])],
+  );
+  const c = await start({ brand, reason_code: 'CUSTOMER_REFUSED' });
+  assert.match(c.first[0].text, /^Dear Asha/);
+  assert.doesNotMatch(c.first[0].text, /cancel|हिंदी/);
+  assert.match(await c.say('cancel it'), /not available/);
+  assert.equal(c.writes().length, 0);
+});
+
 test('human takeover silences the AI; console masks PII and needs a login', async () => {
   const c = await start();
   const headers = {
@@ -244,5 +340,5 @@ test('console can create a test NDR and save brand settings', async () => {
     body: JSON.stringify({ tone: 'formal', allowedActions: ['reattempt'], languages: ['en'] }),
   });
   assert.equal(saved.status, 200);
-  assert.deepEqual((await app.service.brandPolicy('Plum')).allowedActions, ['reattempt', 'opt_out']);
+  assert.deepEqual((await app.service.brandPolicy(app.tenant, 'Plum')).allowedActions, ['reattempt', 'opt_out']);
 });

@@ -9,8 +9,9 @@ export type Write = { awb: string; action: string; body: any; key: string };
 export async function startMockTms() {
   const ndrs = new Map<string, Ndr>();
   const writes: Write[] = [];
-  const applied = new Set<string>();
-  const faults = { loseResponses: 0, failRequests: 0, rateLimit: 0 };
+  const replies = new Map<string, unknown>();
+  const optedOut = new Set<string>();
+  const faults = { loseResponses: 0, failRequests: 0, rateLimit: 0, garble: 0, reject: 0 };
   let requests = 0;
 
   const read = async (req: IncomingMessage) => {
@@ -76,23 +77,41 @@ export async function startMockTms() {
       return send(201, ndrs.get(awb));
     }
     const pin = url.pathname.match(/^\/v1\/pincodes\/(.+)$/);
-    if (pin) return send(200, { pincode: pin[1], serviceable: !pin[1].startsWith('9') });
+    if (pin) {
+      const valid = /^[1-9]\d{5}$/.test(pin[1]);
+      return send(200, { pincode: pin[1], valid, serviceable: valid && !pin[1].startsWith('9') });
+    }
 
-    const match = url.pathname.match(/^\/v1\/shipments\/([^/]+)(?:\/([a-z-]+))?$/);
-    if (match && !match[2])
-      return send(200, { awb: match[1], timeline: writes.filter((w) => w.awb === match[1]) });
+    const match = url.pathname.match(/^\/v1\/shipments\/([^/]+)\/([a-z-]+)$/);
     if (match && req.method === 'POST') {
       const [, awb, action] = match;
       const key = String(req.headers['idempotency-key'] ?? '');
-      if (!key || !applied.has(key)) {
+      if (faults.reject > 0) {
+        faults.reject--;
+        return send(422, { error: { code: 'BAD_DATE' } });
+      }
+      // A repeated key replays the first answer. After an opt-out every new write is refused.
+      if (!key || !replies.has(key)) {
+        if (optedOut.has(awb)) return send(409, { error: { code: 'OPTED_OUT' } });
         writes.push({ awb, action, body, key });
-        applied.add(key);
+        if (action === 'opt-out') optedOut.add(awb);
+        replies.set(key, {
+          awb,
+          status: { reattempt: 'REATTEMPT_SCHEDULED', rto: 'RTO_CONFIRMED' }[action] ?? 'NDR',
+          next_attempt: action === 'reattempt' ? { date: body.date, slot: body.slot } : null,
+          payment_mode: action === 'payment-mode' ? 'PREPAID_PENDING' : 'COD',
+          opted_out: optedOut.has(awb),
+        });
       }
       if (faults.loseResponses > 0) {
         faults.loseResponses--;
         return send(500, { error: 'response lost after write' });
       }
-      return send(200, { ok: true });
+      if (faults.garble > 0) {
+        faults.garble--;
+        return void res.writeHead(200).end('<html>gateway</html>');
+      }
+      return send(200, replies.get(key));
     }
     send(404, {});
   });

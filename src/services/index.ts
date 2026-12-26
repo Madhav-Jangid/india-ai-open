@@ -15,6 +15,6 @@ export function createService(db: Db) {
     conversations,
     ingestion: createIngestion(ctx, conversations.start),
     followups: createFollowups(ctx),
-    desk: createDesk(ctx),
+    desk: createDesk(ctx, conversations.resume),
   };
 }

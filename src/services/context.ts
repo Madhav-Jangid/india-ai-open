@@ -44,11 +44,13 @@ export type Shipment = {
 export const isSandbox = (shipment: Shipment) => /^NDRS[0-9A-F]{8}$/.test(shipment.ndr_id);
 export const contactOf = (shipment: Shipment) => (isSandbox(shipment) ? shipment.awb : shipment.phone);
 
+export const shipmentKey = (tenant: string, awb: string) => `${tenant}:${awb}`;
+export const brandKey = (tenant: string, brand: string) => `${tenant}:${brand}`;
+
 export type Context = ReturnType<typeof createContext>;
 
 export function createContext(db: Db) {
-  // One queue per conversation so two messages, or a message and a takeover,
-  // never run at the same time. This relies on the app being a single process.
+  // Jobs with the same key run one at a time. This relies on the app being a single process.
   const locks = new Map<string, Promise<unknown>>();
 
   function withLock<T>(key: string, job: () => Promise<T>): Promise<T> {
@@ -57,6 +59,13 @@ export function createContext(db: Db) {
     locks.set(key, tail);
     void tail.then(() => locks.get(key) === tail && locks.delete(key));
     return run;
+  }
+
+  // Every job on a shipment shares one queue: messages, desk actions, reminders and
+  // retries. An old conversation can never write over a newer one.
+  async function lockConversation<T>(id: string, job: () => Promise<T>): Promise<T> {
+    const { tenant, awb } = await conversation(id);
+    return withLock(shipmentKey(tenant, awb), job);
   }
 
   async function ensureTenant(apiKey: string): Promise<string> {
@@ -74,8 +83,9 @@ export function createContext(db: Db) {
     return createTmsClient(decrypt(row.key_enc));
   }
 
-  async function brandPolicy(name: string) {
-    const [row] = await db.query('SELECT * FROM brands WHERE name=$1', [name]);
+  // Two TMS accounts can share a brand name but not its settings.
+  async function brandPolicy(tenant: string, brand: string) {
+    const [row] = await db.query('SELECT * FROM brands WHERE name=$1', [brandKey(tenant, brand)]);
     return {
       tone: (row?.tone ?? 'friendly') as string,
       allowedActions: (row?.allowed_actions ?? ALL_ACTIONS) as string[],
@@ -117,12 +127,13 @@ export function createContext(db: Db) {
     await db.query('UPDATE conversations SET last_message_at=$2 WHERE id=$1', [conversationId, clock.now()]);
   }
 
+  // A replaced chat stays replaced, unless its customer opts out.
   async function saveState(id: string, state: AgentState) {
     const finished = ['resolved', 'opted_out', 'closed'].includes(state.status);
     await db.query(
       `UPDATE conversations SET state=$2, status=$3, language=$4,
          resolved_at = CASE WHEN $5 THEN COALESCE(resolved_at, $6) ELSE NULL END
-       WHERE id=$1`,
+       WHERE id=$1 AND (status <> 'superseded' OR $3 = 'opted_out')`,
       [id, JSON.stringify(state), state.status, state.language, finished, clock.now()],
     );
   }
@@ -133,6 +144,7 @@ export function createContext(db: Db) {
   return {
     db,
     withLock,
+    lockConversation,
     ensureTenant,
     tmsFor,
     brandPolicy,

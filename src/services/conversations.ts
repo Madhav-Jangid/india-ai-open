@@ -1,26 +1,37 @@
 // Starting a conversation and handling each customer message.
 import { randomUUID } from 'node:crypto';
-import { initialState, openingKey, step, type AgentContext } from '../agent/machine.ts';
+import { initialState, nextQuestion, openingKey, step, type AgentContext } from '../agent/machine.ts';
 import { isOptOut } from '../agent/nlu.ts';
-import { say } from '../agent/replies.ts';
+import { languageHint, say } from '../agent/replies.ts';
 import { clock } from '../lib/dates.ts';
 import { hash } from '../lib/privacy.ts';
 import { isServiceable } from '../tms/client.ts';
 import type { AgentState } from '../types.ts';
 import { performAction, resultMessage } from './actions.ts';
-import { contactOf, isSandbox, type Context, type Conversation, type Shipment } from './context.ts';
+import { contactOf, isSandbox, shipmentKey, type Context, type Conversation, type Shipment } from './context.ts';
 
 type Messages = { text: string }[];
+
+// A new chat about a shipment does not undo what the TMS has already accepted.
+const SETTLED = ['reattempt_booked', 'address_updated', 'prepaid', 'rto', 'write_pending'];
 
 export function createConversations(ctx: Context) {
   const { db } = ctx;
 
-  function start(tenant: string, awb: string) {
-    return ctx.withLock(`${tenant}:${awb}`, async () => {
+  // Polling and webhooks pass onlyIfNew, so they never restart a chat that has begun.
+  function start(tenant: string, awb: string, onlyIfNew = false) {
+    return ctx.withLock(shipmentKey(tenant, awb), async () => {
       const shipment = await ctx.shipment(tenant, awb);
-      const policy = await ctx.brandPolicy(shipment.brand);
+      if (onlyIfNew && shipment.recovery_status !== 'new') {
+        const [latest] = await db.query(
+          'SELECT id FROM conversations WHERE tenant=$1 AND awb=$2 ORDER BY created_at DESC LIMIT 1',
+          [tenant, awb],
+        );
+        if (latest) return { conversation_id: latest.id as string, messages: [] as Messages };
+      }
+      const policy = await ctx.brandPolicy(tenant, shipment.brand);
       const preferred = shipment.preferred_language;
-      const language = preferred && policy.languages.includes(preferred) ? preferred : 'en';
+      const language = preferred && policy.languages.includes(preferred) ? preferred : policy.languages[0];
 
       // Only one conversation per shipment is ever open.
       await db.query(
@@ -39,6 +50,7 @@ export function createConversations(ctx: Context) {
       );
       if (optedOut) {
         await ctx.setRecovery(tenant, awb, 'opted_out');
+        await ctx.event(tenant, awb, 'not_contacted', 'agent', 'the customer opted out earlier');
         return { conversation_id: id, messages: [] as Messages };
       }
 
@@ -47,14 +59,16 @@ export function createConversations(ctx: Context) {
         brand: shipment.brand,
         amount: shipment.cod_amount,
       };
-      const parts = [say('greeting', language, vars), say(openingKey(shipment.reason_code), language, vars)];
-      if (!preferred) parts.push(say('language_hint', language));
-      let text = parts.join(' ');
-      if (policy.tone === 'formal') text = text.replace(/^(Hi|Namaste) /, 'Dear ');
+      const parts = [
+        say(policy.tone === 'formal' ? 'greeting_formal' : 'greeting', language, vars),
+        say(openingKey(shipment.reason_code, policy.allowedActions), language, vars),
+      ];
+      if (!preferred) parts.push(languageHint(language, policy.languages));
+      const text = parts.join(' ');
 
       await ctx.addMessage(id, 'agent', text);
       await db.query('UPDATE conversations SET first_contact_at=$2 WHERE id=$1', [id, clock.now()]);
-      await ctx.setRecovery(tenant, awb, 'contacted');
+      if (!SETTLED.includes(shipment.recovery_status)) await ctx.setRecovery(tenant, awb, 'contacted');
       await ctx.event(tenant, awb, 'conversation_started', 'agent', shipment.reason_code);
       return { conversation_id: id, messages: [{ text }] };
     });
@@ -69,7 +83,7 @@ export function createConversations(ctx: Context) {
     ]);
     await db.query(
       `UPDATE conversations SET status='opted_out', state = jsonb_set(state, '{status}', '"opted_out"')
-       WHERE tenant=$1 AND id<>$2 AND status IN ('active','confirming')
+       WHERE tenant=$1 AND id<>$2 AND status IN ('active','confirming','writing','handoff')
          AND awb IN (SELECT awb FROM shipments WHERE tenant=$1 AND ${isSandbox(shipment) ? 'awb' : 'phone'}=$3)`,
       [tenant, id, contactOf(shipment)],
     );
@@ -88,56 +102,86 @@ export function createConversations(ctx: Context) {
     }
   }
 
+  async function agentContext(tenant: string, shipment: Shipment): Promise<AgentContext> {
+    const policy = await ctx.brandPolicy(tenant, shipment.brand);
+    const tms = await ctx.tmsFor(tenant);
+    return {
+      reasonCode: shipment.reason_code,
+      brand: shipment.brand,
+      amount: Number(shipment.cod_amount),
+      city: shipment.address?.city ?? '',
+      customerName: shipment.customer_name,
+      allowedActions: [...policy.allowedActions, 'opt_out'],
+      languages: policy.languages,
+      serviceable: (pin) => isServiceable(tms, pin),
+    };
+  }
+
   function receive(id: string, text: string): Promise<Messages> {
-    return ctx.withLock(id, async () => {
-      const conversation = await ctx.conversation(id);
-      const { tenant, awb } = conversation;
-      const shipment = await ctx.shipment(tenant, awb);
+    return ctx.lockConversation(id, async () => {
+      const { tenant, awb } = await ctx.conversation(id);
       await ctx.addMessage(id, 'customer', text);
       await ctx.event(tenant, awb, 'customer_message', 'customer');
-
-      // The agent stays silent when a person owns the chat or a newer chat replaced
-      // it, but STOP always works.
-      const silent = conversation.owner === 'human' || conversation.status === 'superseded';
-      if (silent && !isOptOut(text)) return [];
-
-      const policy = await ctx.brandPolicy(shipment.brand);
-      const tms = await ctx.tmsFor(tenant);
-      const agentContext: AgentContext = {
-        reasonCode: shipment.reason_code,
-        city: shipment.address?.city ?? '',
-        customerName: shipment.customer_name,
-        allowedActions: [...policy.allowedActions, 'opt_out'],
-        languages: policy.languages,
-        serviceable: (pin) => isServiceable(tms, pin),
-      };
-      const { state, execute, usage, ...result } = await step(conversation.state, text, agentContext);
-      let { replies } = result;
-
-      if (usage) {
-        await db.query('UPDATE conversations SET llm_input=llm_input+$2, llm_output=llm_output+$3 WHERE id=$1', [
-          id,
-          usage.input,
-          usage.output,
-        ]);
-      }
-
-      if (execute) {
-        if (execute.type === 'opt_out') await optOut(conversation, shipment);
-        // Saved before the write so a crash leaves a record to recover from.
-        await ctx.saveState(id, state);
-        const status = await performAction(ctx, conversation, shipment, state, execute);
-        // The opt-out is acknowledged even if the TMS has not confirmed it yet.
-        if (execute.type !== 'opt_out') replies = [resultMessage(execute, status, state.language)];
-      } else {
-        await recordStatusChange(conversation, state);
-      }
-
-      await ctx.saveState(id, state);
-      for (const reply of replies) await ctx.addMessage(id, 'agent', reply);
-      return replies.map((reply) => ({ text: reply }));
+      return answer(id, text);
     });
   }
 
-  return { start, receive };
+  // Runs the agent on one customer message and carries out what it decides.
+  async function answer(id: string, text: string): Promise<Messages> {
+    const conversation = await ctx.conversation(id);
+    const { tenant, awb } = conversation;
+    const shipment = await ctx.shipment(tenant, awb);
+
+    // The agent stays silent when a person owns the chat, a newer chat replaced it or
+    // the customer opted out elsewhere. STOP always works.
+    const silent =
+      conversation.owner === 'human' ||
+      conversation.status === 'superseded' ||
+      (await ctx.isOptedOut(tenant, shipment));
+    if (silent && !isOptOut(text)) return [];
+
+    const context = await agentContext(tenant, shipment);
+    const { state, execute, usage, ...result } = await step(conversation.state, text, context);
+    let { replies } = result;
+
+    if (usage) {
+      await db.query('UPDATE conversations SET llm_input=llm_input+$2, llm_output=llm_output+$3 WHERE id=$1', [
+        id,
+        usage.input,
+        usage.output,
+      ]);
+    }
+
+    if (execute) {
+      if (execute.type === 'opt_out') await optOut(conversation, shipment);
+      const status = await performAction(ctx, conversation, shipment, state, execute);
+      // The opt-out is acknowledged even if the TMS has not confirmed it yet.
+      if (execute.type !== 'opt_out') replies = [resultMessage(execute, status, state.language)];
+    } else {
+      await recordStatusChange(conversation, state);
+    }
+
+    await ctx.saveState(id, state);
+    for (const reply of replies) await ctx.addMessage(id, 'agent', reply);
+    if (replies.length) await ctx.event(tenant, awb, 'agent_reply', 'agent');
+    return replies.map((reply) => ({ text: reply }));
+  }
+
+  // After the desk hands a chat back: answer what the customer last said, or ask again.
+  function resume(id: string) {
+    return ctx.lockConversation(id, async () => {
+      const { tenant, awb, state } = await ctx.conversation(id);
+      const [last] = await db.query(
+        'SELECT sender, text FROM messages WHERE conversation_id=$1 ORDER BY id DESC LIMIT 1',
+        [id],
+      );
+      if (last?.sender === 'customer') return void (await answer(id, last.text));
+
+      const shipment = await ctx.shipment(tenant, awb);
+      if (state.status !== 'active' || (await ctx.isOptedOut(tenant, shipment))) return;
+      await ctx.addMessage(id, 'agent', nextQuestion(state, await agentContext(tenant, shipment)));
+    });
+  }
+
+  return { start, receive, resume };
 }

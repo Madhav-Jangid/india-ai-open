@@ -22,12 +22,14 @@ export function securityHeaders(req: Request, res: Response, next: NextFunction)
   next();
 }
 
-export function rateLimit(perMinute: number) {
+// Counts per IP address unless told to count by something else.
+export function rateLimit(perMinute: number, keyOf = (req: Request) => req.ip ?? '') {
   const hits = new Map<string, number>();
   setInterval(() => hits.clear(), 60_000).unref();
   return (req: Request, res: Response, next: NextFunction) => {
-    const count = (hits.get(req.ip ?? '') ?? 0) + 1;
-    hits.set(req.ip ?? '', count);
+    const key = keyOf(req);
+    const count = (hits.get(key) ?? 0) + 1;
+    hits.set(key, count);
     if (count > perMinute) {
       return void res.status(429).set('retry-after', '60').json({ error: 'too many requests' });
     }
