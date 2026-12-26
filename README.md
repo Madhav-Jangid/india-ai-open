@@ -2,6 +2,8 @@
 
 Saves failed cash-on-delivery shipments over a WhatsApp-style chat. It reads NDRs from the TMS, talks to the customer in English, Hindi, Hinglish or Tamil, confirms the fix, writes it back exactly once, and gives the NDR desk a console.
 
+Live: https://india-ai-open-3dg8.onrender.com
+
 ## Stack
 Node 24 and TypeScript (run directly, no build step), Express, Postgres (PGlite locally), plain HTML and JavaScript.
 
