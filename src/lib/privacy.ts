@@ -1,13 +1,18 @@
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes } from 'node:crypto';
 import { config } from '../config.ts';
 
+// Hides phone numbers, pincodes, emails and keys. AWBs, dates and amounts stay readable.
 export function redact(text: string): string {
-  return text
+  return latinDigits(text)
     .replace(/Bearer\s+\S+/gi, 'Bearer [KEY]')
     .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '[EMAIL]')
-    .replace(/(\+?91[\s-]?)?\b[6-9]\d{4}[\s-]?\d{5}\b/g, '[PHONE]')
-    .replace(/\b\d{5,7}\b/g, '[PIN]');
+    .replace(/(?<![\p{L}\d])(?!20\d\d-\d\d-\d\d)\+?\d(?:[\s().-]?\d){9,14}(?!\d)/gu, '[PHONE]')
+    .replace(/(?<![\p{L}\d₹])(?:\d{3}\s?\d{3}|\d{5,7})(?!\d)/gu, '[PIN]');
 }
+
+// Devanagari and Tamil digits written as 0-9.
+export const latinDigits = (text: string) =>
+  text.replace(/[०-९௦-௯]/g, (digit) => String((digit.charCodeAt(0) - 0x966) % 0x80));
 
 export function maskForLlm(text: string, customerName = ''): string {
   let out = redact(text).replace(/\d+[A-Za-z]?(?=\s*[,/])/g, '[NO]');

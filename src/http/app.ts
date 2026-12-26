@@ -43,6 +43,10 @@ export function createApp(service: Service, getTenant: () => string) {
   app.use((error: Error, _req: Request, res: Response, _next: NextFunction) => {
     if (error instanceof NotFound) return void res.status(404).json({ error: error.message });
     if (error instanceof Conflict) return void res.status(409).json({ error: error.message });
+    const status = (error as { status?: number }).status ?? 500;
+    // A parse error quotes the request body, which may hold customer data or a key.
+    if (!(error instanceof TmsError) && status < 500)
+      return void res.status(status).json({ error: 'bad request' });
     log('request failed', error);
     if (error instanceof TmsError) {
       // A rejected key or AWB is the caller's mistake. Anything else is the TMS.
@@ -51,8 +55,7 @@ export function createApp(service: Service, getTenant: () => string) {
         error: rejected ? 'the TMS rejected the request' : 'the TMS is not responding, try again',
       });
     }
-    const status = (error as { status?: number }).status ?? 500;
-    res.status(status).json({ error: status < 500 ? 'bad request' : 'internal error' });
+    res.status(500).json({ error: 'internal error' });
   });
 
   return app;
