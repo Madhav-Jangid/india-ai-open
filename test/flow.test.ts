@@ -249,7 +249,7 @@ test('a poll never restarts a chat, and an older attempt never replaces a newer 
   const c = await start({ ndr_id: 'NDR-NEW', attempted_at: '2026-12-24T04:00:00Z' });
   await c.say('tomorrow evening');
   app.tms.add({ awb: c.awb, ndr_id: 'NDR-OLD', attempted_at: '2026-12-22T04:00:00Z' });
-  await app.service.ingestion.handleWebhook(app.tenant, { awb: c.awb });
+  await app.service.ingestion.sync(app.tenant);
   assert.match(await c.say('yes'), /booked/);
   assert.equal((await app.service.shipment(app.tenant, c.awb)).ndr_id, 'NDR-NEW');
 });
@@ -289,6 +289,28 @@ test('human takeover silences the AI; console masks PII and needs a login', asyn
   assert.doesNotMatch(JSON.stringify(detail), /98\d{8}/);
   assert.equal((await ops('/metrics')).status, 200);
   assert.equal((await ops('/shipments?owner=human&from=2026-01-01&sla=breached')).status, 200);
+});
+
+test('a webhook and a chat start for the same new NDR cost one TMS read', async () => {
+  const awb = app.tms.add({ awb: 'READ-ONCE' });
+  const before = app.tms.requests();
+  await Promise.all([
+    app.service.ingestion.handleWebhook(app.tenant, { awb }),
+    post('/api/eval/conversations', { awb, tms_api_key: 'test-key' }),
+  ]);
+  assert.equal(app.tms.requests() - before, 1);
+});
+
+test('polling and new chats cannot use the requests kept for waiting customers', async () => {
+  const { RateLimiter } = await import('../src/tms/client.ts');
+  const limiter = new RateLimiter(29);
+  const allowed = async (priority: 'poll' | 'lookup' | 'customer') => {
+    const tries = Array.from({ length: 50 }, () => limiter.acquire(priority, Date.now()));
+    return (await Promise.all(tries)).filter(Boolean).length;
+  };
+  assert.equal(await allowed('poll'), 14);
+  assert.equal(await allowed('lookup'), 7);
+  assert.equal(await allowed('customer'), 8);
 });
 
 test('sync follows every page and ingests each NDR once', async () => {

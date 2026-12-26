@@ -47,7 +47,7 @@ The gap is **reach and speed**, not persuasion. So the pilot contacts every cust
 | TMS loses the response to a successful write | Courier gets the parcel twice | One stored idempotency key per decision, reused on every retry |
 | Agent misreads a date or address | Wrong reschedule, lost trust | Read back and require a yes; validate date window and pincode; timeline shows what was said and sent |
 | Unexpected phrasing or language | Case stalls | Model fallback, then desk handoff after three unclear messages |
-| 2,000-event backlog against 30 requests per minute | First sync is slow; writes could starve | Polling is capped at about 60% of the budget |
+| 2,000-event backlog against 30 requests per minute | First sync is slow; writes could starve | Polling is capped at half of the budget, and a quarter is kept for customer writes |
 | Personal data leaving our systems | Legal breach | Masked logs; addresses never sent to the model |
 | Someone else replies from the customer's phone | Wrong RTO | Confirmation step; "did not order" is re-asked once |
 | Free hosting sleeps | Reminders and polling stop | External uptime ping on the health check |

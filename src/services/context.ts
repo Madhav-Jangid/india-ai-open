@@ -2,7 +2,7 @@
 import type { Db } from '../db/index.ts';
 import { clock } from '../lib/dates.ts';
 import { decrypt, encrypt, hash } from '../lib/privacy.ts';
-import { createTmsClient } from '../tms/client.ts';
+import { createTmsClient, type TmsClient } from '../tms/client.ts';
 import { recordEvent } from '../tms/writeback.ts';
 import { ALL_ACTIONS, ALL_LANGUAGES, type AgentState, type Language } from '../types.ts';
 
@@ -77,10 +77,16 @@ export function createContext(db: Db) {
     return id;
   }
 
-  async function tmsFor(tenant: string) {
+  // A tenant id is the hash of its key, so its client never changes.
+  const clients = new Map<string, TmsClient>();
+  async function tmsFor(tenant: string): Promise<TmsClient> {
+    const known = clients.get(tenant);
+    if (known) return known;
     const [row] = await db.query('SELECT key_enc FROM tenants WHERE id=$1', [tenant]);
     if (!row) throw new NotFound('unknown tenant');
-    return createTmsClient(decrypt(row.key_enc));
+    const client = createTmsClient(decrypt(row.key_enc));
+    clients.set(tenant, client);
+    return client;
   }
 
   // Two TMS accounts can share a brand name but not its settings.

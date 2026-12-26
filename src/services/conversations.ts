@@ -103,8 +103,7 @@ export function createConversations(ctx: Context) {
   }
 
   async function agentContext(tenant: string, shipment: Shipment): Promise<AgentContext> {
-    const policy = await ctx.brandPolicy(tenant, shipment.brand);
-    const tms = await ctx.tmsFor(tenant);
+    const [policy, tms] = await Promise.all([ctx.brandPolicy(tenant, shipment.brand), ctx.tmsFor(tenant)]);
     return {
       reasonCode: shipment.reason_code,
       brand: shipment.brand,
@@ -119,28 +118,30 @@ export function createConversations(ctx: Context) {
 
   function receive(id: string, text: string): Promise<Messages> {
     return ctx.lockConversation(id, async () => {
-      const { tenant, awb } = await ctx.conversation(id);
-      await ctx.addMessage(id, 'customer', text);
-      await ctx.event(tenant, awb, 'customer_message', 'customer');
-      return answer(id, text);
+      const conversation = await ctx.conversation(id);
+      const { tenant, awb } = conversation;
+      await Promise.all([
+        ctx.addMessage(id, 'customer', text),
+        ctx.event(tenant, awb, 'customer_message', 'customer'),
+      ]);
+      return answer(conversation, text);
     });
   }
 
   // Runs the agent on one customer message and carries out what it decides.
-  async function answer(id: string, text: string): Promise<Messages> {
-    const conversation = await ctx.conversation(id);
-    const { tenant, awb } = conversation;
+  async function answer(conversation: Conversation, text: string): Promise<Messages> {
+    const { id, tenant, awb } = conversation;
     const shipment = await ctx.shipment(tenant, awb);
+    const [optedOut, context] = await Promise.all([
+      ctx.isOptedOut(tenant, shipment),
+      agentContext(tenant, shipment),
+    ]);
 
     // The agent stays silent when a person owns the chat, a newer chat replaced it or
     // the customer opted out elsewhere. STOP always works.
-    const silent =
-      conversation.owner === 'human' ||
-      conversation.status === 'superseded' ||
-      (await ctx.isOptedOut(tenant, shipment));
+    const silent = conversation.owner === 'human' || conversation.status === 'superseded' || optedOut;
     if (silent && !isOptOut(text)) return [];
 
-    const context = await agentContext(tenant, shipment);
     const { state, execute, usage, ...result } = await step(conversation.state, text, context);
     let { replies } = result;
 
@@ -170,12 +171,13 @@ export function createConversations(ctx: Context) {
   // After the desk hands a chat back: answer what the customer last said, or ask again.
   function resume(id: string) {
     return ctx.lockConversation(id, async () => {
-      const { tenant, awb, state } = await ctx.conversation(id);
+      const conversation = await ctx.conversation(id);
+      const { tenant, awb, state } = conversation;
       const [last] = await db.query(
         'SELECT sender, text FROM messages WHERE conversation_id=$1 ORDER BY id DESC LIMIT 1',
         [id],
       );
-      if (last?.sender === 'customer') return void (await answer(id, last.text));
+      if (last?.sender === 'customer') return void (await answer(conversation, last.text));
 
       const shipment = await ctx.shipment(tenant, awb);
       if (state.status !== 'active' || (await ctx.isOptedOut(tenant, shipment))) return;

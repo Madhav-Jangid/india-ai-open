@@ -55,7 +55,7 @@ The model may only label a message. Code validates, authorises and writes. A cus
 Polling walks `next_page` until it is null. The webhook body is treated only as a hint: the NDR is read back from the TMS. An NDR already stored is skipped, and an older failed attempt never replaces a newer one, so polling and webhook cannot create duplicates or restart a chat. Each sweep contacts up to `AUTO_START_LIMIT` uncontacted shipments, newest first.
 
 ## Rate limiting
-A sliding one-minute window per API key, 29 requests. Polling may use only 60% of it. A `429` pauses every caller of that key for `Retry-After` (seconds or a date, at most a minute).
+A sliding one-minute window per API key, 29 requests. Polling may fill 50% of it and lookups for new chats 75% (all of it after waiting 10 seconds); the rest is kept for customers waiting for an answer. A webhook and a chat start for the same NDR share one lookup. A `429` pauses every caller of that key for `Retry-After` (seconds or a date, at most a minute).
 
 ## Idempotent write-back
 1. Build the key `ndr:<ndr_id>:<action>:v<n>:<hash of the content>` and store the operation **before** sending.

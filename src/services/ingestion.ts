@@ -1,8 +1,8 @@
 // Bringing NDRs in from the TMS, by polling and by webhook.
 import { config } from '../config.ts';
 import { hash, log } from '../lib/privacy.ts';
-import { createTmsClient, pageItems, pickNdr, TmsError, type Ndr } from '../tms/client.ts';
-import { NotFound, type Context } from './context.ts';
+import { createTmsClient, pageItems, pickNdr, TmsError, type Ndr, type TmsClient } from '../tms/client.ts';
+import { NotFound, shipmentKey, type Context } from './context.ts';
 
 export function createIngestion(
   ctx: Context,
@@ -43,11 +43,25 @@ export function createIngestion(
     return true;
   }
 
+  // A new NDR is asked for twice within seconds, by the webhook and by the chat that
+  // starts. Both share one read, because the TMS allows only 30 requests a minute.
+  const recent = new Map<string, Promise<unknown>>();
+  function readNdr(tms: TmsClient, tenant: string, awb: string): Promise<unknown> {
+    const key = shipmentKey(tenant, awb);
+    const known = recent.get(key);
+    if (known) return known;
+    const reading = tms.getNdr(awb);
+    const forget = () => recent.delete(key);
+    recent.set(key, reading);
+    reading.then((found) => (pickNdr(found, awb) ? setTimeout(forget, 5_000).unref() : forget()), forget);
+    return reading;
+  }
+
   // The NDR is read before the key is saved, so a bad key is never stored.
   async function ingestByAwb(apiKey: string, awb: string): Promise<string> {
     let response: unknown;
     try {
-      response = await createTmsClient(apiKey).getNdr(awb);
+      response = await readNdr(createTmsClient(apiKey), hash(apiKey), awb);
     } catch (error) {
       if (await canUseStored(error, apiKey, awb)) return hash(apiKey);
       throw error;
@@ -107,7 +121,7 @@ export function createIngestion(
     if (typeof awb !== 'string') return;
 
     // The payload is only a hint. The record itself is read from the TMS.
-    const ndr = pickNdr(await (await ctx.tmsFor(tenant)).getNdr(awb), awb);
+    const ndr = pickNdr(await readNdr(await ctx.tmsFor(tenant), tenant, awb), awb);
     if (!ndr) return;
     await store(tenant, ndr);
     await startConversation(tenant, awb, true);

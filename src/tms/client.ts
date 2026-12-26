@@ -26,11 +26,15 @@ export class TmsError extends Error {
   }
 }
 
-export type Priority = 'interactive' | 'background';
+// How far each kind of request may fill the minute. The last part is kept for customers
+// waiting for an answer (writes, pincode checks), so new chats and polling cannot delay them.
+const SHARE = { customer: 1, lookup: 0.75, poll: 0.5 };
+// A lookup that has waited this long may use the whole limit, so it is never stuck.
+const LOOKUP_PATIENCE_MS = 10_000;
+export type Priority = keyof typeof SHARE;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-// Sliding one-minute window per API key. Polling may use only 60% of it, so a
-// customer's write never waits behind a full sync.
+// Sliding one-minute window per API key.
 export class RateLimiter {
   private sent: number[] = [];
   private pausedUntil = 0;
@@ -40,9 +44,11 @@ export class RateLimiter {
   }
   // Returns false when no slot would free up before the deadline.
   async acquire(priority: Priority, deadline = Infinity): Promise<boolean> {
-    const budget = priority === 'background' ? Math.max(1, Math.floor(this.perMinute * 0.6)) : this.perMinute;
+    const patientUntil = priority === 'lookup' ? Date.now() + LOOKUP_PATIENCE_MS : Infinity;
     for (;;) {
       const now = Date.now();
+      const share = now >= patientUntil ? 1 : SHARE[priority];
+      const budget = Math.max(1, Math.floor(this.perMinute * share));
       this.sent = this.sent.filter((t) => now - t < 60_000);
       if (now >= this.pausedUntil && this.sent.length < budget) {
         this.sent.push(now);
@@ -51,7 +57,7 @@ export class RateLimiter {
       const free = this.sent.length >= budget ? this.sent[this.sent.length - budget] + 60_000 : now;
       const wait = Math.max(free, this.pausedUntil) - now + 5;
       if (now + wait > deadline) return false;
-      await sleep(wait);
+      await sleep(now < patientUntil ? Math.min(wait, patientUntil - now) : wait);
     }
   }
   pause(ms: number): void {
@@ -61,8 +67,8 @@ export class RateLimiter {
 
 const limiters = new Map<string, RateLimiter>();
 
-export type WriteOptions = { priority?: Priority; attempts?: number; deadlineMs?: number };
-type Options = WriteOptions & { body?: unknown; idempotencyKey?: string };
+export type WriteOptions = { attempts?: number; deadlineMs?: number };
+type Options = WriteOptions & { priority?: Priority; body?: unknown; idempotencyKey?: string };
 
 export function createTmsClient(apiKey: string, baseUrl = config.tms.baseUrl) {
   let limiter = limiters.get(apiKey);
@@ -75,7 +81,7 @@ export function createTmsClient(apiKey: string, baseUrl = config.tms.baseUrl) {
     let last = new TmsError('TMS request not sent', 0, false);
 
     for (let attempt = 1; attempt <= attempts && Date.now() < deadline; attempt++) {
-      if (!(await limiter!.acquire(opts.priority ?? 'interactive', deadline))) break;
+      if (!(await limiter!.acquire(opts.priority ?? 'customer', deadline))) break;
       let res: Response;
       let body: any;
       let text = '';
@@ -125,9 +131,9 @@ export function createTmsClient(apiKey: string, baseUrl = config.tms.baseUrl) {
   const seg = encodeURIComponent;
   return {
     request,
-    listNdr: (status: 'open' | 'closed', page: number, priority: Priority = 'background') =>
-      request<any>('GET', `/v1/ndr?status=${status}&page=${page}&per_page=50`, { priority }),
-    getNdr: (awb: string) => request<any>('GET', `/v1/ndr?awb=${seg(awb)}`),
+    listNdr: (status: 'open' | 'closed', page: number) =>
+      request<any>('GET', `/v1/ndr?status=${status}&page=${page}&per_page=50`, { priority: 'poll' }),
+    getNdr: (awb: string) => request<any>('GET', `/v1/ndr?awb=${seg(awb)}`, { priority: 'lookup' }),
     getPincode: (pin: string) => request<any>('GET', `/v1/pincodes/${seg(pin)}`),
     write: (awb: string, action: string, body: unknown, idempotencyKey: string, options: WriteOptions = {}) =>
       request<any>('POST', `/v1/shipments/${seg(awb)}/${action}`, { ...options, body, idempotencyKey }),
