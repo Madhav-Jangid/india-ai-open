@@ -1,0 +1,5 @@
+node_modules/
+.env
+data/
+pilot-pack/
+*.log
