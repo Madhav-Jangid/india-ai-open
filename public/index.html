@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>NDR Rescue · Ops console</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Dellivery NDR Rescue</h1>
+      <select id="newReason" aria-label="Test NDR reason">
+        <option>CUSTOMER_NOT_REACHABLE</option>
+        <option>ADDRESS_ISSUE</option>
+        <option>FUTURE_DELIVERY_REQUESTED</option>
+        <option>CUSTOMER_REFUSED</option>
+        <option>COD_NOT_READY</option>
+      </select>
+      <select id="newLanguage" aria-label="Test NDR language">
+        <option value="en">English</option>
+        <option value="hinglish">Hinglish</option>
+        <option value="hi">Hindi</option>
+        <option value="ta">Tamil</option>
+      </select>
+      <button id="newNdr" class="primary">Create test NDR</button>
+      <button id="sync">Sync from TMS</button>
+    </header>
+    <main>
+      <div id="notice" role="status" class="muted"></div>
+      <section class="cards" id="cards"></section>
+      <form class="filters" id="filters">
+        <input name="awb" placeholder="Search AWB" />
+        <select name="reason">
+          <option value="">All reasons</option>
+          <option>CUSTOMER_NOT_REACHABLE</option>
+          <option>ADDRESS_ISSUE</option>
+          <option>FUTURE_DELIVERY_REQUESTED</option>
+          <option>CUSTOMER_REFUSED</option>
+          <option>COD_NOT_READY</option>
+        </select>
+        <select name="status">
+          <option value="">All recovery status</option>
+          <option>new</option>
+          <option>contacted</option>
+          <option>reattempt_booked</option>
+          <option>address_updated</option>
+          <option>prepaid</option>
+          <option>rto</option>
+          <option>opted_out</option>
+          <option>closed</option>
+          <option>needs_ops</option>
+          <option>write_pending</option>
+        </select>
+        <select name="conversation">
+          <option value="">All conversation status</option>
+          <option>active</option>
+          <option>confirming</option>
+          <option>writing</option>
+          <option>resolved</option>
+          <option>closed</option>
+          <option>handoff</option>
+          <option>opted_out</option>
+        </select>
+        <select name="brand" id="brandFilter">
+          <option value="">All brands</option>
+        </select>
+        <select name="language">
+          <option value="">All languages</option>
+          <option value="en">English</option>
+          <option value="hinglish">Hinglish</option>
+          <option value="hi">Hindi</option>
+          <option value="ta">Tamil</option>
+        </select>
+        <select name="owner">
+          <option value="">AI and human</option>
+          <option value="ai">AI owned</option>
+          <option value="human">Human owned</option>
+        </select>
+        <select name="sla">
+          <option value="">Any SLA</option>
+          <option value="breached">30 min breached</option>
+          <option value="due">Due soon</option>
+        </select>
+        <label>From <input type="date" name="from" /></label><label>To <input type="date" name="to" /></label>
+      </form>
+      <div class="split">
+        <div class="panel">
+          <table>
+            <thead>
+              <tr>
+                <th>AWB</th>
+                <th>Brand</th>
+                <th>Reason</th>
+                <th>Recovery</th>
+                <th>Chat</th>
+                <th>Lang</th>
+                <th>Owner</th>
+                <th>Since failure</th>
+                <th>First contact</th>
+                <th>Last activity</th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+          <div class="row">
+            <button id="prev">Previous</button><button id="next">Next</button
+            ><span id="pageInfo" class="muted"></span>
+          </div>
+        </div>
+        <div class="panel">
+          <div id="detail" class="muted">Select a shipment to see its conversation and timeline.</div>
+        </div>
+      </div>
+      <details class="panel">
+        <summary>Brand settings</summary>
+        <div id="brands"></div>
+      </details>
+    </main>
+    <script src="/console.js"></script>
+  </body>
+</html>
