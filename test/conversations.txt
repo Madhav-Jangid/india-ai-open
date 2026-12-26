@@ -402,3 +402,281 @@ N;en;re:1:evening+re:1:morning;tomorrow evening || yes || make it tomorrow morni
 C;en;pre;I will pay online || yes || where is my parcel? || I will pay online
 R;en;none/active;cancel || I don't want to cancel
 A;en;addr:Flat 9, Lotus Apartments, 5th Cross|Big Bazaar|Pune|411014;Flat 7, Lotus Apartments, 5th Cross, near Big Bazaar, 411014 || no || Flat 9, Lotus Apartments, 5th Cross || yes
+
+# More English, as customers type it
+N;en;stop;stop msging
+N;en;stop;leave me alone
+N;en;stop;enough, no more messages
+N;en;stop;dont msg me
+N;en;stop;take me off your list
+N;en;stop;quit spamming me
+N;en;stop;plz stop txting
+N;en;stop;i dont want any more msgs from u
+F;en;none/active,confirming;tmrw morning || yes if i get leave
+F;en;re:1:morning;tmrw morning || yes but call me before
+F;en;none/active,confirming;tmrw morning || yes only if its before 10
+F;en;none/active,confirming;tmrw morning || ok let me think
+R;en;none/active,confirming;dont want it || yes but let me ask my wife first
+R;en;none/active,confirming;dont want it || ok but what about my refund?
+F;en;re:3:morning;im away on friday, come saturday morning || yes
+F;en;re:2:morning;busy tmrw, come friday morning || yes
+F;en;re:3:evening;friday i have office, saturday evening pls || yes
+F;en;re:2:morning;next friday morning || yes
+F;en;none/active,confirming;next thursday evening || yes
+F;en;none/active,confirming;30th morning || yes
+F;en;none/active,confirming;2nd jan morning || yes
+F;en;re:2:morning;come fri mrng || yes
+F;en;re:2:evening;fri evening pls || yes
+F;en;re:3:morning;friday or saturday || saturday morning || yes
+C;en;re:1:evening;no online, only cash. tmrw evening || yes
+C;en;re:1:evening;i dont have upi. come tmrw evening || yes
+C;en;re:1:evening;cant pay online, will give cash tmrw evening || yes
+R;en;rto;dont send it again || yes
+R;en;rto;not interested anymore || yes
+A;en;addr:House 45, Lane 3, Karve Nagar|Ganesh Temple|Pune|411052;opposite Ganesh Temple, House 45, Lane 3, Karve Nagar, 411052 || yes
+A;en;addr:House 45, Lane 3, Karve Nagar|Ganesh Temple|Pune|411052;411052 || near Ganesh Temple || House 45, Lane 3, Karve Nagar || yes
+N;en;re:1:evening;are you stupid? come tmrw evening || yes
+N;en;re:1:morning;idiots deliver my parcel tmrw morning || yes
+
+# More Hinglish, as customers type it
+N;hinglish;re:1:evening;kl shyam ko bhejdo || haan
+N;hinglish;re:2:morning;prso subah aa jana bhai || ha thik hai
+N;hinglish;re:1:evening;kal 6 baje ke baad ghar pe rahunga || ji haan
+N;hinglish;re:1:afternoon;me ghar pe nai tha, kl dopehar me bhejdo || haa bhejdo
+N;hinglish;re:0:evening;aaj hi shaam ko bhej do please || haan pakka
+N;hinglish;re:2:afternoon;kal nahi ho payega, parso 2 baje bhejna || yes
+N;hinglish;re:2:evening;kal subah bhejdo || nahi nahi kal nahi, parso shaam ko || haan
+N;hinglish;re:1:evening;kl subha bhejdo || subah nhi shyam ko || haan thik hai
+N;hinglish;re:3:morning;kal aur parso me office me hu, shanivar subah bhejdo || haan ji
+N;hinglish;none/active,confirming;Sunday ko bhejdo subah || haan
+N;hinglish;re:3:afternoon;itwar ko bhejdo || accha to shanivar dopahar me || ha
+N;hinglish;re:2:evening;friday ko 7 baje shaam || ok kardo
+N;hinglish;re:1:morning;mera phone band tha yaar, kal 11 baje tak bhejdo || haan
+N;hinglish;none/active,confirming;kal bhejdo
+N;hinglish;re:1:morning;kal bhejdo || subha || haan
+N;hinglish;none/active,confirming;kl shyam ko bhejdo || pata nahi dekhta hu
+N;hinglish;none/active,confirming;kl shyam ko bhejdo || shayad
+N;hinglish;none/active,confirming;kl shyam ko bhejdo || delivery boy ka number milega?
+N;x;none/active,confirming;hmm
+N;hinglish;none/active,confirming;delivery wale ne call hi nhi kiya mujhe
+N;hinglish;re:1:evening;tumhare delivery wale ne call hi nhi kiya jhuth bol raha hai, kal shaam ko bhejo || haan
+N;hinglish;none/active,confirming;kal subah nahi, shaam ko bhi nahi
+N;hinglish;re:2:morning;25 tarikh ko subah bhejna || haan
+N;hinglish;none/active,confirming;28 tarikh ko bhejna shaam ko
+F;hinglish;re:2:evening;mujhe kal nai chaiye, parso shyam ko chaiye || haan
+F;hinglish;re:3:evening;shanivaar ko sham 5 baje || haan bhai
+F;hinglish;re:3:morning;sat ko bhejdo subah subah || hn
+F;hinglish;re:2:morning;shukrawar ko 10 baje || ji
+F;hinglish;none/active,confirming;agle hafte bhejna || haan
+F;hinglish;none/active,confirming;main 5 january ko wapas aaunga tab bhejna || ok
+F;hinglish;re:3:afternoon;teen din baad dopahar ko bhejdo || haan sahi hai
+F;hinglish;re:1:morning;aaj nahi kal subah || haan
+F;hinglish;re:1:afternoon;parso shaam bhejdo || ruko, kal dopahar kar do || haan
+F;hinglish;none/active,confirming;prso shyam ko || ruko abhi confirm mat karna
+F;hinglish;re:2:evening;prso shyam ko || ek min || haan kardo
+F;hinglish;re:1:evening;kl rat ko 8 bje bhejdo || haan
+F;hinglish;re:2:evening;thursday ya friday ko, friday better hai shaam ko || haan
+F;hinglish;none/active,confirming;kal subah ya parso shaam, kuch bhi || haan
+F;hinglish;re:1:evening;kal shaam ko bhejdo || haan || thank you bhai
+F;hinglish;re:1:evening;kal shaam ko bhejdo || haan || shukriya
+F;hinglish;re:1:evening+re:2:morning;kal shaam ko bhejdo || haan || sorry parso subah kar do na || haan
+F;hinglish;re:1:evening;kal shaam ko bhejdo || haan || parso ho sakta hai kya?
+F;hinglish;re:1:evening+stop;kal shaam ko bhejdo || haan || ab msg mat karna
+F;hinglish;re:1:evening;kal shaam ko bhejdo || haan || mujhe nahi chahiye ab
+F;hinglish;re:1:evening+rto;kal shaam ko bhejdo || haan || mujhe nahi chahiye ab, cancel kardo || haan cancel kardo
+R;hinglish;rto;nhi chaiye mujhe || haan wapas bhejdo
+R;hinglish;rto;maine to kuch order hi nai kiya || haan
+R;hinglish;rto;ye mera order nahi hai, galti se aaya hoga || ji haan
+R;hinglish;rto;wapis le jao, lena nahi hai || haa
+R;hinglish;none/active,confirming;nhi chaiye || nahi ruko, chahiye mujhe
+R;hinglish;re:1:evening;nhi chaiye || nahi ruko chahiye, kal shaam ko bhejdo || haan
+R;hinglish;re:1:morning;maine mana nahi kiya tha, delivery wala jhooth bol raha hai. kal subah bhejo || haan
+R;hinglish;none/active,confirming;maine mana nahi kiya tha, mujhe chahiye parcel
+R;hinglish;rto;bahut late ho gaya, dusri jagah se le liya ab nahi chahiye || haan return kardo
+R;hinglish;none/active,confirming;200 rupay kam karo tabhi lunga
+R;hinglish;none/active,confirming;discount do warna cancel || accha sochta hu
+R;hinglish;none/active,confirming;cancel kar du kya? quality kaisi hai
+R;hinglish;none/active,confirming;open karke dekhne doge kya pehle?
+R;hinglish;rto;cancle krdo order || ha krdo
+R;hinglish;none/active,confirming;cancel krdo || mera refund kab milega?
+R;x;none/closed;chutiye saale bhag yahan se
+R;hinglish;re:1:evening;saale chutiye kab se wait kar raha hu, kal shaam ko parcel bhej || haan
+R;x;stop;band karo ye message bhejna
+R;x;stop;nahi chahiye aur msg mat bhejo dobara
+R;x;stop;STOP
+N;x;stop;kal shaam ko bhejdo || stop karo messages
+N;x;stop;pareshan mat karo yaar, msg krna band kro
+F;x;stop;mujhe dobara message mat krna
+C;x;stop;mera number hata do apni list se
+C;x;stop;bar bar msg kyu bhej rahe ho, mat bhejo
+C;hinglish;none/active,confirming;delivery rokna mat, kal bhejna
+C;hinglish;pre;online pay kar deta hu, link bhejdo || haan
+C;hinglish;pre;upi se de sakta hu kya? gpay hai || haan online kardo
+C;hinglish;pre;cash nhi hai, phonepe kar du? || haan
+C;hinglish;re:1:evening;cash nahi tha ghar pe, kal shaam tak nikal lunga atm se, tab bhejdo || haan
+C;hinglish;re:2:morning;online nahi karunga, cash hi dunga, parso subah aao || haan
+C;hinglish;none/active,confirming;online payment nahi karna mujhe
+C;hinglish;re:1:afternoon;online kar deta hu || nahi rehne do cash hi dunga, kal dopahar bhejdo || haan
+C;hinglish;none/active,confirming;online pay karunga to discount milega kya
+C;hinglish;none/active,confirming;online kar deta hu || safe hai na link?
+C;hinglish;re:3:evening;salary shanivar ko aayegi, us din shaam ko bhejdo || haan
+C;hinglish;none/active,confirming;paise nahi hai abhi
+A;hinglish;addr:Flat 12, Shanti Nagar Road|Ganesh Mandir|Pune|411014;address galat hai. Flat 12, Shanti Nagar Road, Ganesh Mandir ke paas, 411014 || haan sahi hai
+A;hinglish;addr:Flat 304, Baner Road|SBI bank|Pune|411045;411045 || Flat 304, Baner Road || SBI bank ke samne || haan
+A;hinglish;addr:H no 22, Gali no 3, Kothrud|hanuman mandir|Pune|411038;pincode 411038 hai, hanuman mandir ke pas, H no 22, Gali no 3, Kothrud || ha
+A;hinglish;none/active,confirming;Flat 5, MG Road, City mall ke paas, 911001 || haan
+A;hinglish;none/active,confirming;Flat 5, MG Road, City mall ke paas, 41101 || haan
+A;hinglish;none/active,confirming;address galat likha hai
+A;hinglish;none/active,confirming;purana address hi sahi hai
+A;hinglish;re:1:evening;address to sahi hai, kal shaam ko bhejdo || haan
+A;hinglish;addr:Flat 9, Aundh Road|post office|Pune|411007;Flat 6, Aundh Road, post office ke paas, 411007 || nahi Flat 9 hai, Flat 6 nahi || haan
+A;hinglish;none/active,confirming;Flat 6, Aundh Road, post office ke paas, 411007 || nahi galat hai
+A;x;stop;Flat 6, Aundh Road, post office ke paas, 411007 || rehne do, message band karo
+A;hinglish;none/active,confirming;Flat 6, Aundh Road, 411007 || haan
+A;hinglish;rto;address chhodo, mujhe chahiye hi nahi || haan
+N;hinglish;none/active,confirming;aaj mausam kaisa hai
+N;hinglish;none/active,confirming;kaun bol raha hai? kaunsa parcel?
+N;hinglish;re:1:evening;kaunsa parcel hai? || acha wo, kal shaam ko bhejdo || theek hai
+N;hinglish;re:1:evening;kl shaam ko bhejdo || haan
+N;hinglish;re:1:evening;kal shyam ko bhejdo || haan
+N;hinglish;re:2:evening;prso shaam ko bhejdo || haan
+N;hinglish;re:1:morning;kal subha bhejdo || haan
+N;hinglish;re:1:afternoon;kal dopehar ko bhejdo || haan
+N;hinglish;re:1:evening;kal raat 8 baje bhejdo || haan
+N;hinglish;re:1:evening;kal sham 5 baje bhejdo || haan
+N;hinglish;re:3:evening;shanivaar ko shaam 5 baje bhejdo || haan
+N;hinglish;re:3:morning;sat ko subah bhejdo || haan
+N;hinglish;re:3:morning;saturday subah bhejdo || hn
+R;hinglish;rto;nahi chaiye || haan
+R;hinglish;rto;nhi chahiye || haan
+R;hinglish;rto;nai chahiye mujhe || haan
+R;hinglish;rto;wapas le jao || haan
+R;hinglish;rto;lena nahi hai || haan
+R;hinglish;rto;order cancel krdo || haan
+A;hinglish;rto;mujhe chahiye hi nahi || haan
+N;hinglish;none/active,confirming;kal shaam ya parso subah || haan
+N;hinglish;none/active,confirming;kal subah ya shaam || haan
+N;x;stop;message mat karo
+N;x;stop;msg band karo
+N;x;stop;message karna band karo
+N;x;stop;messages stop karo
+N;x;stop;mujhe message mat bhejo
+N;x;stop;msg mat bhejo
+N;x;stop;kal shaam ko bhejdo || msg mat bhejo ab || haan
+C;x;stop;bar bar msg kyu bhej rahe ho, mat bhejo || haan
+N;x;stop;mera number delete karo
+A;hinglish;none/active,confirming;Flat 6, Aundh Road, post office ke paas, 411007 || nahi pincode galat hai || haan
+A;hinglish;none/active,confirming;Flat 6, Aundh Road, post office ke paas, 411007 || ye purana address hai || galat hai ye
+A;hinglish;addr:Flat 6, Aundh Road|post office|Pune|411008;Flat 6, Aundh Road, post office ke paas, 411007 || pincode 411008 hai || haan
+A;hinglish;none/active,confirming;main ghar badal chuka hu, 2 mahine pehle || road ke paas || 411007 || haan
+C;hinglish;none/active,confirming;online pay kar deta hu || haan par discount do
+F;hinglish;none/active,confirming;kal shaam ko bhejdo || haan lekin subah
+F;hinglish;none/active,confirming;kal shaam ko bhejdo || haan par parso
+F;hinglish;none/active,confirming;kal shaam ko bhejdo || theek hai sochke batata hu
+F;hinglish;none/active,confirming;kal shaam ko bhejdo || haan? sach me aaoge?
+R;hinglish;none/active,confirming;nahi chahiye || haan chahiye
+R;hinglish;none/active,confirming;nahi chahiye || haan bhejdo kal
+R;hinglish;none/active,confirming;nahi chahiye || theek hai le lunga
+R;hinglish;none/active,confirming;nahi chahiye || ok rehne do, wapas mat bhejo
+C;hinglish;none/active,confirming;online pay kar deta hu || ok par cash me dunga
+C;hinglish;none/active,confirming;online pay kar deta hu || haan cash me hi dunga
+C;hinglish;none/active,confirming;online pay kar deta hu || ok pehle product dikhao
+C;hinglish;none/active,confirming;online pay kar deta hu || haan lekin link safe hai kya
+F;hinglish;none/active,confirming;kal shaam ko bhejdo || haan dekhta hu
+F;hinglish;none/active,confirming;kal shaam ko bhejdo || ok ghar pe puch ke batata hu
+F;hinglish;none/active,confirming;kal shaam ko bhejdo || haan shayad
+F;hinglish;none/active,confirming;kal shaam ko bhejdo || ha ruko abhi nahi
+F;hinglish;none/active,confirming;kal shaam ko bhejdo || theek hai kya ye time?
+F;hinglish;none/active,confirming;kal shaam ko bhejdo || ok nahi chahiye
+F;x;stop;kal shaam ko bhejdo || haan aur msg mat karna
+F;x;stop;kal shaam ko bhejdo || ok ab messages band kro
+R;hinglish;none/active,confirming;nahi chahiye || haan mujhe chahiye tha wo
+R;hinglish;none/active,confirming;nahi chahiye || ok bhej do ghar pe
+R;hinglish;none/active,confirming;nahi chahiye || theek hai rakh lunga
+R;hinglish;none/active,confirming;nahi chahiye || haan le lenge
+R;hinglish;none/active,confirming;nahi chahiye || haan sochta hu
+R;hinglish;none/active,confirming;nahi chahiye || paisa wapas milega?
+A;hinglish;none/active,confirming;Flat 6, Aundh Road, post office ke paas, 411007 || haan par flat 9 hai
+A;hinglish;none/active,confirming;Flat 6, Aundh Road, post office ke paas, 411007 || ok ye galat hai
+A;hinglish;addr:Flat 9, Aundh Road|post office|Pune|411007;Flat 6, Aundh Road, post office ke paas, 411007 || flat 9 hai || haan
+R;x;none/active,confirming,closed;mat bhejo || ha sale chutiye
+N;x;stop;msg krna band karo
+N;x;stop;message mat krna
+N;x;stop;message band kro
+N;x;stop;unsubscribe karo
+N;x;stop;msg bhejna bnd kro
+R;hinglish;rto;mat bhejo parcel || haan
+
+# More Hindi, as customers type it
+N;x;stop;मेरा नंबर डिलीट कर दो अपने सिस्टम से
+N;x;stop;मुझे तंग मत करो, दोबारा संपर्क न करें
+N;x;stop;मुझे ये संदेश नहीं चाहिए
+N;x;stop;मुझे अनसब्सक्राइब कर दीजिए
+N;x;stop;अब कोई मैसेज नहीं आना चाहिए
+N;x;stop;कल शाम को भेज दो || हाँ, पर आगे से मैसेज मत करना
+F;hi;none/active,confirming;कल सुबह भेजो || हाँ पर डिलीवरी चार्ज लगेगा क्या?
+F;hi;none/active,confirming;कल सुबह भेजो || हाँ लेकिन अभी पक्का नहीं है
+F;hi;none/active,confirming;कल सुबह भेजो || हाँ, मगर शाम को
+F;hi;none/active,confirming;कल सुबह भेजो || ठीक है, लेकिन पहले पति से पूछ लूँ
+F;hi;none/active,confirming;कल सुबह भेजो || हाँ, क्या सामान चेक कर सकते हैं
+F;hi;none/active,confirming;कल सुबह भेजो || सही है क्या?
+F;hi;none/active,confirming;कल सुबह भेजो || हाँ वो तो ठीक है मगर मैं घर पर नहीं रहूँगा
+F;hi;re:3:evening;परसों शाम को || शुक्रवार नहीं शनिवार || हाँ
+R;hi;none/active,confirming;वापस कर दो || हाँ पर पैसे तो नहीं लगेंगे?
+R;hi;none/active,confirming;वापस कर दो || हाँ... नहीं रुको, सोचने दो
+R;hi;none/active,confirming;कैंसिल कर दो || हाँ लेकिन अगर सस्ता दो तो रख लूँगा
+R;hi;rto;मैंने कुछ मंगाया ही नहीं || हाँ
+R;hi;rto;मैंने कोई ऑर्डर नहीं किया || हाँ
+R;hi;rto;ये मेरा ऑर्डर नहीं है || हाँ
+R;hi;rto;हमने तो ऐसा कोई सामान ऑर्डर ही नहीं किया || जी हाँ
+F;hi;re:2:morning;25 दिसंबर सुबह || हाँ
+F;hi;re:3:evening;26 तारीख शाम || हाँ
+F;hi;re:1:afternoon;गुरूवार दोपहर || हाँ
+F;hi;re:1:afternoon;वीरवार दोपहर || हाँ
+F;hi;re:2:evening;जुमे की शाम || हाँ
+F;hi;re:3:evening;शनिवार || 6 बजे || हाँ
+F;hi;re:3:morning;शनिवार || ग्यारह बजे || हाँ
+F;hi;re:3:evening;शनिवार || शाम छह बजे || हाँ
+C;hi;none/active,confirming;ऑनलाइन पेमेंट कर दूँगा || हाँ पर कुछ छूट मिलेगी?
+C;hi;none/active,confirming;ऑनलाइन पेमेंट कर दूँगा || हाँ लेकिन कैश में ही दूँगा
+A;hi;none/active,confirming;घर नंबर 22, एमजी रोड, पानी की टंकी के पास, 411001 || हाँ पर घर नंबर 24 है
+A;hi;none/active,confirming;घर नंबर 22, एमजी रोड, पानी की टंकी के पास, 411001 || हाँ, बस पिनकोड 411002 है
+
+# More Tamil, as customers type it
+C;ta;re:1:evening;ஆன்லைன்ல கட்ட மாட்டேன், கேஷ் தான் தருவேன், நாளைக்கு சாயங்காலம் வாங்க || ஆமா
+C;ta;none/active,confirming;GPay எல்லாம் என்கிட்ட இல்ல || சரி
+C;ta;none/active;ஆன்லைன் பேமெண்ட் வேணாம் || ஆமா
+F;ta;re:3:morning;நாளைக்கு வேணாம், சனிக்கிழமை காலைல வாங்க || ஆமா
+F;ta;re:2:evening;நாளைக்கு காலைல வாங்க || காலைல வேணாம், வெள்ளிக்கிழமை சாயங்காலம் வாங்க || ஆமா
+F;ta;re:1:evening;நாளைக்கு காலைல வாங்க || காலை வேணாம் சாயங்காலம் || ஆமா
+N;ta;none/active,confirming;நாளைக்கு காலைல வாங்க || சரி ஆனா நாளைக்கு நான் இருக்க மாட்டேன்
+N;ta;none/active,confirming;நாளைக்கு காலைல வாங்க || சரி எத்தனை மணிக்கு வருவீங்க?
+R;ta;none/active,confirming;வேண்டாம், திருப்பி அனுப்பிடுங்க || சரி ஆனா என் பணம் எப்போ திரும்ப வரும்?
+R;ta;none/active,confirming;வேண்டாம், திருப்பி அனுப்பிடுங்க || ஆமா இல்ல இருங்க, யோசிக்கிறேன்
+C;ta;none/active,confirming;ஆன்லைன்ல கட்டுறேன் || சரி ஆனா லிங்க் சேஃபா?
+N;ta;re:0:evening;இன்னைக்கு சாயங்காலம் வாங்க || ஆமா
+N;ta;re:0:evening;இன்னைக்கே வாங்க || சாயங்காலம் || ஆமா
+F;ta;re:2:evening;25ம் தேதி சாயங்காலம் வாங்க || ஆமா
+F;ta;re:2:morning;டிசம்பர் 25 காலைல வாங்க || ஆமா
+F;ta;re:2:afternoon;2 நாள் கழிச்சு மதியம் வாங்க || ஆமா
+A;ta;addr:12, காந்தி தெரு|முருகன் கோவில்|Pune|411014;12, காந்தி தெரு, 411014 || முருகன் கோவில் பக்கத்துல || ஆமா
+A;ta;addr:12, காந்தி தெரு|முருகன் கோவில்|Pune|411014;12, காந்தி தெரு, முருகன் கோவில் அருகில், 411014 || ஆமா
+R;ta;rto;நான் ஆர்டர் பண்ணல || ஆமா
+R;ta;rto;நான் எதுவும் ஆர்டர் செய்யவில்லை || ஆமா
+R;ta;rto;ரிட்டர்ன் பண்ணுங்க || ஆமா
+R;ta;rto;எனக்கு தேவையில்ல || ஆமா
+R;ta;rto;கேன்சல் பண்ணுங்க || ஆமா
+R;x;rto;venaam, cancel pannunga || aama
+N;x;stop;மெசேஜ் அனுப்புறதை நிறுத்துங்க
+N;x;stop;மெசேஜ் வேண்டாம்
+N;x;stop;இனிமே எனக்கு மெசேஜ் வேணாம்
+N;x;stop;message panna vendam
+N;x;stop;msg anupadhinga
+N;x;stop;நிறுத்து
+N;x;stop;என்னை தொந்தரவு பண்ணாதீங்க, மெசேஜ் அனுப்ப வேணாம்
+N;x;re:1:morning+stop;நாளைக்கு காலைல வாங்க || ஆமா || இந்த நம்பருக்கு மெசேஜ் போடாதீங்க
+R;ta;stop;வேண்டாம், ரிட்டர்ன் பண்ணுங்க || ஆமா மெசேஜ் போடாதீங்க
+N;x;none/closed;loosu paya
+N;x;none/closed;தேவடியா பசங்களா
+N;ta;re:1:morning;nalaiku kaalai vaanga || aamaa
+N;x;re:1:morning;tomorrow morning vaanga || aama

@@ -15,7 +15,58 @@ function opening(latin: string[], indic: string[]): RegExp {
 const NOT = r`(?:do ?n'?t|do not|did ?n'?t|did not|never)`;
 const NAHI = r`na(?:hi|hin|i)`;
 const CHAHIYE = r`cha+h?i?ye`;
-const TEXTS = r`(?:messages?|msgs?|texts?|sms)`;
+const TEXTS = r`(?:messages?|texts?|sms)`;
+const DAY = r`(?:(?:sun|mon|tues|wednes|thurs|fri|satur)day|(?:som|mangal|budh|guru|shukra|shani|ravi)[vw]ar)`;
+
+// ---------------------------------------------------------------- spelling
+
+// Common chat spellings, rewritten before a message is read. Addresses are parsed
+// from the original text, so these never change what is stored.
+const SPELLINGS = {
+  nahi: 'nhi|nhii|nai|nahin|nahii',
+  karna: 'krna|krne',
+  karo: 'kro|kijiye',
+  'kar do': 'krdo|kardo|kardijiye|krdijiye',
+  kar: 'kr|krke',
+  band: 'bnd|bandh',
+  kal: 'kl',
+  parso: 'prso|parson|parsu',
+  shaam: 'shyam|sham|saam',
+  dopahar: 'dopehar|dophar|dopahr',
+  subah: 'subha|subeh|sbh',
+  haan: 'hn|hnn',
+  baje: 'bje|bajey|bajay',
+  'raat ko': 'rat ko',
+  wapas: 'wapis|vapas|vapis|waapas',
+  cancel: 'cancle|cancell|cansel',
+  texting: 'txting|txtng',
+  messaging: 'msging|msgng|messeging',
+  message: 'msg|mesage|messege|whatsapp message',
+  messages: 'msgs|mesages|messeges|whatsapp messages|whatsapp msgs',
+  morning: 'mrng|mrning|mornin',
+  afternoon: 'aftn|aftrnoon',
+  evening: 'evng|evenin|eve',
+  sunday: 'ravivaar',
+  monday: 'mon|somvaar|somwaar',
+  tuesday: 'tue|tues|mangalvaar|mangalwaar',
+  wednesday: 'wed|budhvaar|budhwaar',
+  thursday: 'thu|thur|thurs|guruvaar|guruwaar|veervar',
+  friday: 'fri|shukravaar|shukrawaar|jumma|jumme',
+  saturday: 'sat|shanivaar|shaniwaar',
+  'will not': "wont|won't",
+};
+export const SPELLING: [RegExp, string][] = [
+  ...Object.entries(SPELLINGS).map(([word, others]): [RegExp, string] => [
+    new RegExp(r`\b(?:${others})\b`, 'gi'),
+    word,
+  ]),
+  // Emphasis that splits a phrase: "chahiye hi nahi", "मंगाया ही नहीं".
+  [/ hi (?=nahi\b)/gi, ' '],
+  [/ (?:ही|भी) (?=नहीं)/g, ' '],
+  // Month names in other scripts, for the months this pilot runs in.
+  [/दिसंबर|दिसम्बर|டிசம்பர்/g, ' dec '],
+  [/जनवरी|ஜனவரி/g, ' jan '],
+];
 
 // ---------------------------------------------------------------- safety
 
@@ -27,9 +78,22 @@ export const OPT_OUT = [
   // "Stop, you idiots", but not "Stop, you must deliver tomorrow".
   /^\s*stop[\s,.!]+(you|u)\b(?!.*\b(deliver|send|bring|tomorrow|today)\b)/i,
   // Stop, plus a word for messages.
-  /\bstop\s+(texting|messaging|contacting|spamming|sending( me)?( any| more| these| your)? (messages?|msgs?|texts?|sms))\b/i,
-  /\bstop\s+(the |these |this |all |your )?(messages?|msgs?|texts?|sms)\b/i,
-  /\bunsubscribe\b|\bremove my (number|phone)\b|\bstop bhejna\b/i,
+  /\b(stop|quit)\s+(texting|messaging|contacting|spamming|bothering|disturbing|sending( me)?( any| more| these| your)? (messages?|texts?|sms))\b/i,
+  /\bleave me alone\b|\btake me off\b|\b(delete|remove) (me|my (number|phone|contact))\b/i,
+  /\bmera (number|no) (\w+ ){0,3}?(hata|delete|nikal)\w*/i,
+  /\bstop\s+(the |these |this |all |your )?(messages?|texts?|sms)\b/i,
+  /\bunsubscribe\b|\bstop bhejna\b/i,
+  new RegExp(r`\bstop (?:karo|kar do) (?:yeh? )?${TEXTS}\b|\b${TEXTS} (?:ko )?stop (?:karo|kar do)\b`, 'i'),
+  new RegExp(
+    r`\benough (?:of|with) (?:these|your|the) ${TEXTS}\b|\b(?:do ?n'?t|do not) want (?:any |more |any more |your )*${TEXTS}\b`,
+    'i',
+  ),
+  // "Itne message kyu bhej rahe ho, mat bhejo", but not "message mila, parcel mat bhejo".
+  new RegExp(r`\b${TEXTS} kyu\w* (?:(?!parcel|order|saman).){0,30}\bmat bhej\w*`, 'i'),
+  new RegExp(
+    r`\b${TEXTS} (?:\w+ )?(?:venaam|vendaam|vendam|venam|(?:anup+|pann?|pod)a(?:dh|th|d|t)(?:ee|i)ng\w*)`,
+    'i',
+  ),
   new RegExp(r`\bno more ${TEXTS}\b|\b(?:do not|don'?t|never) (?:message|msg|text|contact) me\b`, 'i'),
   new RegExp(r`\b(?:do not|don'?t|never) send (?:me )?(?:any )?(?:more )?${TEXTS}\b`, 'i'),
   new RegExp(
@@ -37,30 +101,24 @@ export const OPT_OUT = [
     'i',
   ),
   new RegExp(r`\bband (?:karo|kar do|kijiye) (?:yeh? |apne )?${TEXTS}\b|\b${TEXTS} ${NAHI} ${CHAHIYE}\b`, 'i'),
-  /(मैसेज|मेसेज|संदेश)\s*((भेजना |करना )?(बंद|मत|न)\s*(कर|भेज|कीज)|नहीं चाहिए)|और (मैसेज|मेसेज|संदेश) नहीं/,
-  /(மெசேஜ்|செய்தி|SMS|message)\S*\s*(அனுப்பாத|பண்ணாத|வேண்டாம்|அனுப்ப வேண்டாம்|அனுப்புவதை நிறுத்|நிறுத்து)/i,
+  /(मैसेज|मेसेज|संदेश)\s*((भेजना |करना )?(बंद|मत|न)\s*(कर|भेज|कीज)|नहीं (आना |आने )?चाहिए)|और (मैसेज|मेसेज|संदेश) नहीं/,
+  /अनसब्सक्राइब|(संपर्क|सम्पर्क) (न|ना|मत|नहीं) कर|नंबर (\S+ ){0,4}(हटा|डिलीट|निकाल)/,
+  /(மெசேஜ|மெஸேஜ|செய்தி|SMS|message)\S*\s*(அனுப்பாத|பண்ணாத|போடாத|(அனுப்ப |பண்ண |போட |வர )?(வேண்டாம்|வேணாம்)|வரக் ?கூடாது|(அனுப்புற\S*|அனுப்புவதை|பண்றத\S*) நிறுத்|நிறுத்து)/i,
 ];
 
-// Always ends the chat politely, whatever else the message says.
-export const STRONG_ABUSE = phrases([
-  r`idiots?`,
-  r`fuck\w*`,
-  r`chutiy\w*`,
-  'go to hell',
-  r`bastards?`,
-  'madarchod',
-  'behenchod',
-  r`bhosd\w*`,
-]);
-// Ends the chat unless the same message also asks for a delivery.
+// Ends the chat politely unless the same message also asks for a delivery.
 export const ABUSE = phrases(
   [
+    r`idiots?|fuck\w*|chutiy\w*|go to hell|bastards?|madarchod|behenchod|bhosd\w*`,
     'useless|stupid|nonsense|shut up|bloody|pathetic|rubbish|get lost|losers|bullshit',
     r`morons?|assholes?|damn you|wasting my time|worst (?:company|service)`,
     r`bakwas|bekaa?r|pagal|gadhe?|dimaa?g (?:mat|kharab)|saal[ae]|kutt[ae]|kamin[ae]|harami|ghatiya`,
-    r`bhaad me(?:in)?|be[wv]ak?oof|chor (?:ho|hai|hain|log)`,
+    r`bhaad me(?:in)?|loosu|be[wv]ak?oof|chor (?:ho|hai|hain|log)`,
   ],
-  ['बेकार|बकवास|पागल|दिमाग (?:मत|खराब)|गधे|गधा|कुत्त|कमीन|हरामी|साले|घटिया|भाड़ में', 'பயனற்ற|முட்டாள்|தொல்லை|நாயே|வேஸ்ட்'],
+  [
+    'बेकार|बकवास|पागल|दिमाग (?:मत|खराब)|गधे|गधा|कुत्त|कमीन|हरामी|साले|घटिया|भाड़ में',
+    'பயனற்ற|முட்டாள்|தொல்லை|நாயே|லூசு|தேவடியா|வேஸ்ட்',
+  ],
 );
 
 export const DISCOUNT = phrases(
@@ -92,12 +150,13 @@ export const REFUSAL = phrases(
     r`never ordered|did ?n[o']?t (?:order|place)|not ordered|(?:not|isn'?t) (?:my order|mine)|cancel`,
     r`(?:do ?n'?t|do not) (?:want|need)(?! any)|not needed|no longer (?:want|need)|refuse|not interested`,
     r`return (?:it|the parcel|this|kar)|send (?:it|this) back|take it (?:back|away)|ordered by mistake`,
-    r`order (?:hi |kuch |kiya hi )?${NAHI}|mera order ${NAHI}|zar+urat ${NAHI}|mat bhej\w*`,
-    r`order kiya hi ${NAHI}|${NAHI} (?:${CHAHIYE}|manga\w*|lena|lunga)|[wv]apas (?:le|bhej|kar)`,
+    r`order (?:hi |kuch |kiya )?${NAHI}|mera order ${NAHI}|zar+urat ${NAHI}|mat bhej\w*`,
+    r`${NAHI} (?:${CHAHIYE}|manga\w*|lena|lunga)|(?:${CHAHIYE}|lena) ${NAHI}|wapas (?:le|bhej|kar)\w*|bhej (?:do )?wapas|return pan\w*`,
+    r`(?:do ?n'?t|do not) send (?:it |this )?again|vendaa?m|venaam`,
   ],
   [
-    'ऑर्डर (?:कभी )?नहीं|आर्डर (?:कभी )?नहीं|रद्द|कैंसिल|कैंसल|नहीं (?:चाहिए|मँगा|मंगा|लेना)|(?:जरूरत|ज़रूरत) नहीं|वापस (?:ले|भेज|कर)',
-    'ஆர்டர் (?:செய்யவில்லை|பண்ணல|பண்ணவே|பண்ணவில்லை|இல்லை)|ரத்து|கேன்சல்|வேண்டாம்|வேணாம்|தேவையில்லை|திருப்பி',
+    '(?:ऑर्डर|आर्डर) (?:कभी |किया )?नहीं|(?:मँगाया|मंगाया|मँगवाया|मंगवाया) नहीं|रद्द|कैंसिल|कैंसल|नहीं (?:चाहिए|मँगा|मंगा|लेना)|(?:जरूरत|ज़रूरत) नहीं|वापस (?:ले|भेज|कर)',
+    'ஆர்ட(?:ர்|ரே) (?:செய்யவில்லை|செய்யல|பண்ணல|பண்ணவே|பண்ணவில்லை|இல்ல)|ரத்து|கேன்சல்|ரிட்டர்ன்|வேண்டாம்|வேணாம்|தேவையில்ல|திருப்பி',
   ],
 );
 
@@ -108,13 +167,14 @@ export const NOT_A_REFUSAL = phrases(
     r`${NOT} (?:want to )?(?:cancel|return|refuse)(?: it)?|${NOT} (?:send|take) (?:it|this) back`,
     r`did you cancel|never said cancel|do ?n'?t want (?:it |delivery )?(?:today|tomorrow|now|in the \w+)`,
     r`(?:cancel|return|[wv]apas) (?:mat|na|${NAHI})(?: bhej\w*)?|mat cancel`,
-    r`(?:kal|aaj|abhi|parso|subah|shaam|dopahar) (?:ko )?(?:mat|${NAHI})(?: ${CHAHIYE}| bhej\w*)?`,
+    r`(?:kal|aaj|abhi|parso|subah|shaam|dopahar|${DAY}) (?:ko )?(?:mat|not|${NAHI})(?: ${CHAHIYE}| bhej\w*)?`,
+    r`not (?:on )?${DAY}`,
   ],
   [
-    '(?:कल|आज|अभी|परसों|सुबह|शाम|दोपहर) (?:को )?(?:नहीं|मत)(?: चाहिए)?',
+    r`(?:कल|आज|अभी|परसों|सुबह|शाम|दोपहर|[\u0900-\u097F]+वार) (?:को )?(?:नहीं|मत)(?: चाहिए)?`,
     r`(?:कैंसिल|कैंसल|रद्द|वापस) (?:मत|ना|न)(?![\u0900-\u097F])(?: (?:भेज|ले|कर)\S*)?`,
     r`(?:ரத்து|கேன்சல்) (?:செய்யாதீ|பண்ணாதீ)\S*|திருப்பி அனுப்பாதீ\S*|(?:ரத்து செய்ய|திருப்பி அனுப்ப) வேண்டாம்`,
-    r`(?:இன்று|இன்னைக்கு|நாளை|நாளைக்கு|இப்போது|காலை|மதியம்|மாலை|ஆன்லைன்\S*) (?:வேண்டாம்|வேணாம்)`,
+    r`(?:இன்று|இன்னைக்கு|நாளை|நாளைக்கு|இப்போது|காலை|மதியம்|மாலை|ஆன்லைன்\S*|வெள்ளி|சனி|திங்கள்|செவ்வாய்|புதன்|வியாழன்|\S+கிழமை) (?:வேண்டாம்|வேணாம்)`,
   ],
   'gi',
 );
@@ -137,15 +197,27 @@ export const PREPAID = phrases(
 // "UPI nahi hai", "I will pay cash" and "I ordered online" do not ask to pay online.
 export const NOT_PREPAID = phrases(
   [
-    r`(?:no|not|do ?n'?t (?:want to |have )?|can'?t |cannot )\s*(?:pay |use )?(?:online|upi|gpay)(?: pay\w*)?`,
+    r`(?:no|not|do ?n'?t (?:want to |have )?|can'?t |cannot )\s*(?:pay |use )?(?:online|upi|gpay)(?: pay\w*)?|(?:online|upi)(?: pay\w*)? (?:is )?not (?:safe|possible|working)`,
     r`(?:online|upi|gpay|card)(?: pay\w*)? (?:mat|${NAHI})|online order\w*|ordered online`,
     r`cash (?:hi |mein |me |se )?pay\w*(?: kar\w*)?|pay (?:by |in |with )?cash`,
   ],
   [
     '(?:ऑनलाइन|यूपीआई)(?: भुगतान| पेमेंट)? (?:नहीं|मत)|ऑनलाइन (?:ऑर्डर|आर्डर|मँगा|मंगा|खरीद)',
-    r`(?:ஆன்லைன்\S*|யுபிஐ) (?:வேண்டாம்|வேணாம்|இல்லை|முடியாது)|ஆன்லைனில் (?:ஆர்டர்|வாங்கி)`,
+    r`(?:ஆன்லைன்\S*|யுபிஐ|ஜிபே|gpay|upi)[^,.]{0,20}(?:வேண்டாம்|வேணாம்|இல்ல|முடியாது|மாட்டேன்)|ஆன்லைனில் (?:ஆர்டர்|வாங்கி)`,
   ],
   'gi',
+);
+
+// Insisting on cash rules out online payment: "cash only", "haan cash mein hi dunga".
+export const CASH_ONLY = phrases(
+  [
+    r`(?:cash|cod)(?: me| mein| se| pe)? (?:only|hi)|only (?:cash|cod)`,
+    r`(?:pay|give|paying)(?: you)?(?: in| by| with)? cash|cash (?:me |mein |se )?(?:dunga|dungi|denge|de dunga)`,
+  ],
+  [
+    '(?:कैश|नकद)(?: में| से)? (?:ही|दूँगा|दूंगा|दूँगी|दूंगी|देंगे)',
+    r`(?:கேஷ்|கேஷ|பணம்)\S* ?(?:தான்|மட்டும்)|கேஷா(?:வே)? (?:தர|குடு|கொடு)`,
+  ],
 );
 
 // ---------------------------------------------------------------- yes and no
@@ -156,7 +228,7 @@ export const YES = opening(
     r`confirm(?:ed)?|that'?s (?:right|fine|correct)|that is (?:right|fine|correct)|no (?:problem|issues?)`,
     // "Good" alone agrees; "good question" does not.
     r`(?:great|good)(?=[\s,.!]*(?:thanks|thank you)?[\s.!]*$)`,
-    '100 ?%|haan|haa|han|ha|haa?nji|ji|theek|thik|sahi|bilkul|pakka|kar do|kardo|kar dijiye|chalega',
+    '100 ?%|haan|haa|han|ha|haa?nji|ji|theek|thik|sahi|bilkul|pakka|kar do|kar dijiye|chalega|aamaa*m?|seri|sari',
   ],
   ['हाँ|हां|जी|सही|ठीक|बिल्कुल|बिलकुल|कर दीजिए|कर दो|चलेगा', 'ஆம்|ஆமா|சரி|ஓகே|செய்யுங்க', '👍|✅'],
 );
@@ -173,21 +245,51 @@ export const NEGATION =
 export const HARMLESS_NO =
   /\bno (problem|issues?|worries)\b|\bwhy (was|did|were)\b[^?]*\?|\bdon'?t be late\b|\bdon'?t need anything\b|\b(late|der) (mat|na) \w+|\bkoi (baat|dikkat|problem) nahi\b|देर (मत|न) \S+/gi;
 
+// Said after a yes, these mean "not yet": a condition, a question, a doubt or a pause.
+export const DOUBT = phrases(
+  [
+    r`but|only (?:if|after|when)|if|unless|though|let me|think\w*|ask|asking|check|checking|maybe|perhaps|probably`,
+    r`not sure|(?<!will |'ll )wait|hold on|first(?! half)|later|how much|why|lekin|magar|agar|shayad|soch\w*|dekh(?:ta|ti|te|unga|ungi)`,
+    r`pooch\w*|puch\w*|(?<!se )(?:pehle|pahle)|ruk\w*|baad (?:me|mein|mei)|kya|kyu\w*|kitn\w*|kab`,
+  ],
+  [
+    'लेकिन|मगर|अगर|शायद|सोच|देखता|देखती|देखूँ|देखूं|पूछ|(?<!से )पहले|रुक|बाद में|क्या|क्यों|कितन|कब',
+    'ஆனா|யோசி|கேட்டு|பாக்குற|பார்க்கிற|இருங்க|இரு |மாட்டேன்|முடியாது|எப்போ|எப்ப|எவ்வளவு|எத்தனை|ஏன்|ஒருவேளை',
+  ],
+);
+// "Haan par ..." is a but, while "time par aana" is not.
+export const BUT_AFTER_YES = /^[\s,.]*(?:hai |है )?(?:par\b|पर(?![\u0900-\u097F]))/i;
+// A request about the visit itself does not weaken a yes.
+export const VISIT_NOTE =
+  /[^,.!?।]*(?:\bcall\b(?! (?:it )?off)|कॉल कर|फ़ोन कर|फोन कर|\bphone kar)[^,.!?।]*|\bif\b[^.?!]*\b(?:give|leave|hand|keep) (?:it|to|with)\b[^.?!]*/gi;
+// Wants the parcel after all.
+export const WANTS_PARCEL = phrases(
+  [
+    r`i (?:do |will )?(?:want|need|take)(?! to| you)|keep(?: it)?|deliver|bring|${CHAHIYE}|lunga|lungi|lenge|le (?:lu|leta|leti)`,
+    r`rakh\w*|bhejo|bhej do|la do|le aao`,
+  ],
+  ['चाहिए|लूँगा|लूंगा|लूँगी|लूंगी|लेंगे|रख|भेज|ले आ', 'வேணும்|வேண்டும்|வாங்கிக்|கொண்டு வா|எடுத்துக்'],
+);
+
+// The word next to a "not" is ruled out: "nahi rakhna", "don't deliver".
+export const NEGATED_WORD =
+  /\b(?:not|never|mat|nahi|\w+n'?t) (?:want |to )*\w+|\b\w+ (?:nahi|mat)\b|(?:नहीं|मत) \S+|\S+ (?:नहीं|मत)(?![\u0900-\u097F])/gi;
+
 // ---------------------------------------------------------------- days and times
 
 export const SLOT_WORDS = [
   [
     'morning',
-    phrases(
-      [r`morning|subah|subha|savere|forenoon|first half|before (?:noon|lunch|12)|kaalai`],
-      ['सुबह|सवेरे', 'காலை'],
-    ),
+    phrases([r`morning|subah|savere|forenoon|first half|before (?:noon|lunch|12)|kaalai\w*`], ['सुबह|सवेरे', 'காலை']),
   ],
-  ['afternoon', phrases(['afternoon|noon|lunch|second half|dopahar|dophar'], ['दोपहर', 'மதிய|மத்தியான|பிற்பகல்'])],
+  [
+    'afternoon',
+    phrases(['afternoon|noon|lunch|second half|dopahar|ma[dt]hiyam'], ['दोपहर', 'மதிய|மத்தியான|பிற்பகல்']),
+  ],
   [
     'evening',
     phrases(
-      ['evening|night|tonight|raat|shaam|sham|saam|maalai'],
+      [r`evening|night|tonight|raat|shaam|maalai\w*|saa?yangaa?lam`],
       ['शाम|रात', 'மாலை|சாயங்கால|சாயந்திர|இரவு|ராத்திரி'],
     ),
   ],
@@ -196,35 +298,40 @@ export const SLOT_WORDS = [
 // A clause that rules a time out, tells a story or greets must not set the slot.
 export const RULED_OUT = phrases(
   [
-    r`not|no|won'?t|can'?t|cannot|don'?t|didn'?t|wasn'?t|was|were|came|missed|busy|i(?:'m| am| will)? leav\w*`,
+    r`not|no|never|won'?t|can'?t|cannot|don'?t|didn'?t|wasn'?t|was|were|came|missed|busy|i(?:'m| am| will)? leav\w*`,
     `mat|tha|thi|${NAHI}`,
+    r`(?:i'?m|am|be|we'?re|are) out|away|travell?ing|out of (?:town|station)|salary`,
   ],
   ['नहीं|मत |था|थी', 'இல்லை|வேண்டாம்|வேணாம்|இருந்தேன்|வணக்கம்|முடியாது'],
 );
 export const CLAUSE_BREAK = /[,!?।;\n]+|\.(?!\d)|\b(?:but|so|instead|lekin|magar)\b|लेकिन|मगर/i;
 
 export const WEEKDAYS = [
-  phrases(['sunday|ravivar|itvaar'], ['रविवार|इतवार', 'ஞாயிறு']),
-  phrases(['monday|somvar|somwar'], ['सोमवार', 'திங்கள்']),
+  phrases(['sunday|ravivar|itvaar'], ['रविवार|इतवार', 'ஞாயிறு|ஞாயித்து']),
+  phrases(['monday|somvar|somwar'], ['सोमवार', 'திங்கள்|திங்கக்']),
   phrases(['tuesday|mangalvar|mangalwar'], ['मंगलवार', 'செவ்வாய்']),
   phrases(['wednesday|budhvar|budhwar'], ['बुधवार', 'புதன்']),
-  phrases(['thursday|guruvar|guruwar'], ['गुरुवार', 'வியாழன்']),
-  phrases(['friday|shukravar|shukrawar'], ['शुक्रवार', 'வெள்ளி']),
-  phrases(['saturday|shanivar|shaniwar'], ['शनिवार', 'சனி']),
+  phrases(['thursday|guruvar|guruwar'], ['गुरुवार|गुरूवार|बृहस्पतिवार|वीरवार', 'வியாழ']),
+  phrases([r`friday|shukravar|shukrawar|velli(?: ?ki\w+)?`], ['शुक्रवार|जुम्म|जुमे|जुमा', 'வெள்ளி']),
+  phrases([r`saturday|shanivar|shaniwar|sani(?: ?ki\w+)?`], ['शनिवार', 'சனி']),
 ];
 export const DAY_AFTER_TOMORROW = phrases(
-  ['day after (?:tomorrow|tmrw)|parso|parson|parsu|naalai marunaal'],
+  ['day after (?:tomorrow|tmrw)|parso|naalai marunaal'],
   [r`परसों|परसो`, r`நாளை மறுநாள்|நாளன்[னற]\S*க்கு`],
 );
 // कल and आज also hide inside longer words such as निकल and आजकल.
 export const TOMORROW = phrases(
-  ['tomorrow|tmrw|tommorow|tomorow|kal|naalai(?:kku)?|nalaiku'],
+  [r`tomorrow|tmrw|tmr|tommorow|tommorrow|tomorow|kal|naa?lai(?:k+u)?`],
   [r`(?<![\u0900-\u097F])कल(?![\u0900-\u0963])`, 'நாளை'],
 );
 export const TODAY = phrases(
-  ['today|tonight|this (?:morning|afternoon|evening)|aaj|aj'],
-  [r`(?<![\u0900-\u097F])आज(?![\u0900-\u0963])`, 'இன்று|இன்னைக்கு'],
+  ['today|tonight|this (?:morning|afternoon|evening)|aaj|aj|innaikk?u|inniku'],
+  [r`(?<![\u0900-\u097F])आज(?![\u0900-\u0963])`, 'இன்று|இன்னைக்க|இன்னிக்க'],
 );
+// "Friday or Saturday" names no day yet.
+export const OR = /\b(?:or|ya)\b|(?<![\u0900-\u097F])या(?![\u0900-\u097F])|அல்லது|இல்லைன்னா|இல்லனா/i;
+// "Next Wednesday", said on a Wednesday, is a week away.
+export const NEXT = /\b(?:next|agle|agla)\b|अगले|अगला|அடுத்த/i;
 export const NEXT_WEEK = phrases(['next week|agle hafte'], ['अगले हफ्ते', 'அடுத்த வாரம்']);
 
 // ---------------------------------------------------------------- questions the agent can answer

@@ -42,11 +42,11 @@ export function parsePincode(raw: string, expecting = false): string | null {
 const LANDMARK_PATTERNS = [
   /^(?:near(?:by)?|opp(?:osite|\.)?|behind|beside|next to|(?:the )?landmark(?: is| should be)?\s*[:-]?|लैंडमार्क\s*[:-]?|அடையாளம்\s*[:-]?)\s+(.+)$/i,
   /^ghar ke (?:paas|pas|samne)\s+(.+?)(?: hai)?$/i,
-  /^(?:there(?:'s| is) (?:an? )?)?(.+?)\s+(?:ke (?:paas|pas|samne|saamne|peeche)(?: hai)?|के (?:पास|सामने|पीछे)(?: है)?|அருகில்|அருகே|எதிரில்|பின்னால்|பக்கத்தில்|(?:is )?nearby|is the landmark)$/i,
+  /^(?:there(?:'s| is) (?:an? )?)?(.+?)\s+(?:ke (?:paas|pas|samne|saamne|peeche)(?: hai)?|के (?:पास|सामने|पीछे)(?: है)?|அருகில்|அருகே|எதிரில்|எதிர்ல|பின்னால்|பின்னாடி|பக்கத்தில்|பக்கத்தில|பக்கத்துல|கிட்ட|(?:is )?nearby|is the landmark)$/i,
 ];
 // Words around an address that are not part of it: "My new address is", "It is", "पता:".
 const LEAD_IN =
-  /^.*?\b(?:(?:my|mera|new|naya|full|correct|sahi)\s+)?address\b\s*(?:is\b|hai\b|:|-)?\s*(?=[^,]{0,25}\d)|^.*?\b(?:it'?s|it is|use this)\b\s*:?\s*(?=[^,]{0,25}\d)|^(?:मेरा\s+|नया\s+|सही\s+|पूरा\s+)*पता\s*(?:है)?\s*[:,-]?\s*(?=[^,]{0,25}\d)|^முகவரி\s*[:,-]?\s*(?=[^,]{0,25}\d)|^(?:my |our )?(?:house|home|flat)(?: (?:no|number))?\s*(?:is|:)\s+(?=\S*\s*\d)/i;
+  /^.*?\b(?:(?:my|mera|new|naya|full|correct|sahi)\s+)?address\b\s*(?:is\b|hai\b|:|-)?\s*(?=[^,]{0,25}\d)|^.*?\b(?:it'?s|it is|use this)\b\s*:?\s*(?=[^,]{0,25}\d)|^(?:मेरा\s+|नया\s+|सही\s+|पूरा\s+)*पता\s*(?:है)?\s*[:,-]?\s*(?=[^,]{0,25}\d)|^(?:(?:புது|புதிய|சரியான|என்|என்னோட)\s+)*(?:முகவரி|அட்ரஸ்)\s*[:,-]?\s*(?=[^,]{0,25}\d)|^(?:my |our )?(?:house|home|flat)(?: (?:no|number))?\s*(?:is|:)\s+(?=\S*\s*\d)/i;
 const FILLER = /^(?:hai|है|is|ok|okay|thanks|thank you|please|the|yes|no|sorry)$/i;
 const PHONE = /(?:\+?91[\s-]?)?(?<!\d)[6-9]\d{4}[\s-]?\d{5}(?!\d)/g;
 const ASKS_FOR_CALL = /\b(?:call|phone|mobile|contact)\b/i;
@@ -110,16 +110,35 @@ function addressText(text: string, pincode?: string): string {
   if (pincode) body = body.replace(new RegExp(String.raw`(?<!\d)${pincode}(?!\d)(?:\s*(?:hai|है))?`, 'g'), '');
 
   const sentences = body.split(/(?<!\b(?:no|st|rd|h|opp|dr|mr))[.।!?]\s+/i);
-  while (sentences.length > 1 && !/[\d,]/.test(sentences[0])) sentences.shift();
+  const isLandmark = (sentence: string) => LANDMARK_PATTERNS.some((pattern) => pattern.test(sentence.trim()));
+  while (sentences.length > 1 && !/[\d,]/.test(sentences[0]) && !isLandmark(sentences[0])) sentences.shift();
   return sentences
-    .filter(
-      (sentence) =>
-        /[\d,]/.test(sentence) ||
-        STREET_WORD.test(sentence) ||
-        LANDMARK_PATTERNS.some((pattern) => pattern.test(sentence.trim())),
-    )
+    .filter((sentence) => /[\d,]/.test(sentence) || STREET_WORD.test(sentence) || isLandmark(sentence))
     .join(', ')
     .replace(LEAD_IN, '');
+}
+
+const HOUSE_WORD =
+  /\b(?:flat|house|door|plot|makan|h\.? ?no|ghar|number)\b|फ्लैट|फ़्लैट|मकान|घर|नंबर|வீட்டு|வீடு|பிளாட்|ஃபிளாட்|நம்பர்/i;
+const OTHER_NUMBER = /\d{5}|\b(?:gali|sector|street|road|floor|lane|cross)\b|गली|தெரு/i;
+const NUMBER = String.raw`(?<![\d\p{L}])[A-Za-z]?-?\d{1,4}[A-Za-z]?(?:\/\d+)?(?![\d\p{L}])`;
+const NOT_THIS_NUMBER = new RegExp(
+  String.raw`\bnot\s+(?:\w+\s+)?(${NUMBER})|(${NUMBER})\s*(?:nahi|nhi|nahin|नहीं|இல்லை|இல்ல)`,
+  'giu',
+);
+
+// "No, it's flat 9 not 7" said about line1 changes one number in it. Returns the new
+// line, or null when it is not clear which number is meant.
+export function correctHouseNumber(raw: string, line1: string): string | null {
+  const text = latinDigits(raw);
+  if (!HOUSE_WORD.test(text) || OTHER_NUMBER.test(text)) return null;
+  const ruledOut = [...text.matchAll(NOT_THIS_NUMBER)].map((match) => match[1] ?? match[2]);
+  const numbers = text.replace(NOT_THIS_NUMBER, ' ').match(new RegExp(NUMBER, 'gu')) ?? [];
+  if (numbers.length !== 1 || ruledOut.length > 1) return null;
+  const old = ruledOut.length
+    ? new RegExp(String.raw`(?<![\d\p{L}])${ruledOut[0]}(?![\d\p{L}])`, 'iu')
+    : new RegExp(NUMBER, 'u');
+  return old.test(line1) ? line1.replace(old, numbers[0]) : null;
 }
 
 // Says the address is wrong or has changed, without giving the new one.

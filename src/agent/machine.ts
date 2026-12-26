@@ -2,16 +2,25 @@
 // at most one confirmed action come out. It never touches the database or the TMS.
 import { dateProblem, slotOver, todayIst, validDates } from '../lib/dates.ts';
 import type { Action, AddressParts, AgentState, Intent, Language, LlmUsage, Understanding } from '../types.ts';
-import { looksLikeAddress, parseAddress, parsePincode, wantsAddressChange } from './address.ts';
+import {
+  correctHouseNumber,
+  looksLikeAddress,
+  parseAddress,
+  parsePincode,
+  wantsAddressChange,
+} from './address.ts';
 import { classify, type Classifier } from './llm.ts';
 import {
   confirmsRefusal,
   detectLanguage,
+  hasDoubt,
+  insistsOnCash,
   isAgreement,
   isNegated,
   keepsParcel,
   questionIn,
   understand,
+  wantsParcel,
 } from './nlu.ts';
 import { dayLabel, say, slotWord, type ReplyKey } from './replies.ts';
 
@@ -84,7 +93,7 @@ export async function step(previous: AgentState, text: string, ctx: AgentContext
 function confirmsAlone(state: AgentState, text: string, guess: Understanding): boolean {
   const { proposal } = state;
   if (!proposal) return false;
-  if (guess.intent === 'yes') return proposal.type === 'rto' || isNegated(text);
+  if (guess.intent === 'yes') return proposal.type === 'rto' || isNegated(text) || hasDoubt(text);
   return NEEDED_ACTION[guess.intent] === proposal.type && !guess.date && !guess.slot;
 }
 
@@ -252,7 +261,9 @@ function handleConfirmation(turn: Turn, proposal: Action): Reply | null {
   const changedMind = ['refusal', 'prepaid'].includes(read.intent) && NEEDED_ACTION[read.intent] !== proposal.type;
   if (changedSlot || changedAddress || changedMind) return null;
 
-  if (read.intent === 'no' || (proposal.type === 'rto' && read.intent === 'unknown' && keepsParcel(turn.text))) {
+  const paysCash = proposal.type === 'prepaid' && insistsOnCash(turn.text);
+  if (paysCash && (read.date || read.slot)) return null;
+  if (read.intent === 'no' || paysCash || (proposal.type === 'rto' && takesParcel(turn))) {
     state.status = 'active';
     state.proposal = state.date = state.slot = undefined;
     if (proposal.type === 'address_update') {
@@ -263,10 +274,11 @@ function handleConfirmation(turn: Turn, proposal: Action): Reply | null {
   }
 
   // Only a "yes", or a repeat of this same proposal such as "haan, prepaid", confirms it.
-  const repeated = proposal.type === 'rto' ? confirmsRefusal(turn.text) : !isNegated(turn.text);
+  const isClear = !isNegated(turn.text) && !hasDoubt(turn.text);
+  const repeated = proposal.type === 'rto' ? confirmsRefusal(turn.text) : isClear;
   const sameRequest = NEEDED_ACTION[read.intent] === proposal.type;
   // Not sure about the return: ask again, and after a few tries bring in a person.
-  if (read.intent === 'refusal' && !repeated) return handleOther(turn);
+  if (proposal.type === 'rto' && ['refusal', 'yes'].includes(read.intent) && !repeated) return handleOther(turn);
   // "yes, and come tomorrow" still confirms an address or payment change, never a return.
   const yesWithDay = read.intent === 'reattempt' && proposal.type !== 'rto' && isAgreement(turn.text);
   if (read.intent !== 'yes' && !(sameRequest && repeated) && !yesWithDay) return null;
@@ -286,6 +298,12 @@ function handleConfirmation(turn: Turn, proposal: Action): Reply | null {
   return { replies: [], execute: proposal };
 }
 
+// "Chahiye, rakh lunga" or "cancel mat karo" while a return is being confirmed.
+function takesParcel({ read, text }: Turn): boolean {
+  if (!['yes', 'unknown', 'refusal'].includes(read.intent) || read.date || read.slot) return false;
+  return wantsParcel(text) || (read.intent === 'unknown' && keepsParcel(text));
+}
+
 const collectingAddress = (state: AgentState, ctx: AgentContext) =>
   Boolean(state.address.line1 || state.address.pincode || state.wantsAddress) ||
   ctx.reasonCode === 'ADDRESS_ISSUE';
@@ -297,8 +315,15 @@ async function handleAddress(turn: Turn): Promise<Reply | null> {
   const parts = parseAddress(turn.text, ctx.city);
 
   const asksForChange = wantsAddressChange(turn.text) && !(read.date && read.slot) && !parts.landmark;
-  // "No, it's flat 9 not 7" cannot be merged safely, so the whole line is asked for again.
-  const correctsNumber = state.proposal?.type === 'address_update' && /\bnot\b.*\d/i.test(turn.text);
+  // "No, it's flat 9 not 7" is corrected and read back. When it is not clear which
+  // number is meant, the whole line is asked for again.
+  const confirming = state.proposal?.type === 'address_update' ? state.proposal : null;
+  const corrected = confirming && correctHouseNumber(turn.text, confirming.line1);
+  if (corrected && !parts.landmark) {
+    state.address.line1 = corrected;
+    return propose(turn, { ...confirming, line1: corrected });
+  }
+  const correctsNumber = confirming && /\bnot\b.*\d/i.test(turn.text);
   if ((asksForChange && !state.address.line1) || (correctsNumber && read.intent === 'address')) {
     state.wantsAddress = true;
     state.status = 'active';
@@ -378,7 +403,7 @@ function handleOther(turn: Turn): Reply {
     if (read.intent === 'no' && ctx.reasonCode === 'CUSTOMER_REFUSED') {
       return propose(turn, { type: 'rto', reason: 'Customer no longer wants the parcel' });
     }
-    if (read.intent === 'yes') return { replies: [openQuestion(turn)] };
+    if (read.intent === 'yes' || insistsOnCash(turn.text)) return { replies: [openQuestion(turn)] };
   }
 
   state.unclear += 1;
