@@ -16,8 +16,6 @@ services:
       # Supabase's pooler has its own certificate authority. See ARCHITECTURE.md, Trade-offs.
       - { key: DATABASE_SSL_VERIFY, value: "false" }
       - { key: TMS_API_KEY, sync: false }
-      # Assumption: roughly the price of one WhatsApp utility message in India.
-      - { key: MESSAGE_COST_INR, value: "0.15" }
       - { key: LLM_BASE_URL, sync: false }
       - { key: LLM_API_KEY, sync: false }
       - { key: LLM_MODEL, sync: false }

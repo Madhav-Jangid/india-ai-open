@@ -63,10 +63,9 @@ export async function metrics(service: Service, tenant: string) {
     [tenant],
   );
 
-  // Without any rate the cost is not known, which is not the same as zero.
-  const ratesSet = Boolean(
-    config.messageCostInr || config.llm.inrPerMillionInput || config.llm.inrPerMillionOutput,
-  );
+  // The web chat is free. Model tokens used without a rate mean the cost is not known.
+  const usedModel = t.llm_input + t.llm_output > 0;
+  const ratesSet = !usedModel || Boolean(config.llm.inrPerMillionInput || config.llm.inrPerMillionOutput);
   const cost =
     (t.llm_input * config.llm.inrPerMillionInput + t.llm_output * config.llm.inrPerMillionOutput) / 1e6 +
     m.sent * config.messageCostInr;

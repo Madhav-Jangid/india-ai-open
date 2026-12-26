@@ -100,7 +100,7 @@ test('metrics count what the TMS accepted, and overdue shipments as missed', asy
   assert.equal(data.rescued, before.rescued + 1, 'a later STOP does not undo the rescue');
   assert.equal(data.sla_30min.total, before.sla_30min.total + 2);
   assert.equal(data.sla_30min.met, before.sla_30min.met + 1);
-  assert.equal(data.cost_per_rescue_inr, null, 'no rates set, so no made-up cost');
+  assert.equal(data.cost_per_rescue_inr, 0, 'the web chat is free and no model was used');
   assert.deepEqual(
     (await ops('/shipments?sla=breached')).data.rows.map((row: any) => row.awb),
     ['LATE1'],

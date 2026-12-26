@@ -90,7 +90,7 @@ The pilot pack is not committed. Results of its last replay are in [docs/eval-re
 ## Known limits
 - Rules cover common phrasing. In the last blind round, 221 of 240 conversations written by testers who had not seen the rules were right the first time (92%); the misses were then fixed and added to the tests. The live deployment runs without a model key, so an unusual message is asked again and, after three, handed to the desk.
 - Runs as a single instance.
-- The cost per rescue uses an assumed ₹0.15 per message (about one WhatsApp utility message). The web chat itself costs nothing.
+- Running cost is ₹0: web chat, free hosting and no model key. For a paid channel or model, set the rates in `.env.example` and the console works out the cost per rescue.
 - In the sandbox every test NDR has the same phone number, so there a STOP covers one shipment. For all other NDRs it covers the phone number.
 - Re-attempt success cannot be measured: the sandbox has no delivery results.
 
