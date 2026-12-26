@@ -1,7 +1,7 @@
 // The ops console API. Every route here needs the desk login.
 import { Router } from 'express';
 import { config } from '../config.ts';
-import { dateProblem } from '../lib/dates.ts';
+import { dateProblem, slotOver } from '../lib/dates.ts';
 import { log } from '../lib/privacy.ts';
 import { NotFound } from '../services/context.ts';
 import type { Service } from '../services/index.ts';
@@ -19,8 +19,8 @@ function actionError(action: Action): string | null {
       return null;
     case 'reattempt': {
       const validDate = /^\d{4}-\d\d-\d\d$/.test(action.date) && !dateProblem(action.date);
-      if (validDate && SLOTS.includes(action.slot)) return null;
-      return 'date must be today to 3 days ahead, not Sunday, with a valid slot';
+      if (validDate && SLOTS.includes(action.slot) && !slotOver(action.date, action.slot)) return null;
+      return 'date must be today to 3 days ahead, not Sunday, with a slot that has not passed';
     }
     case 'address_update': {
       const fields = [action.line1, action.landmark, action.city, action.pincode];

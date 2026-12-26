@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dateProblem } from '../src/lib/dates.ts';
+import { dateProblem, slotOver } from '../src/lib/dates.ts';
 import { parseAddress } from '../src/agent/address.ts';
 import { detectLanguage, parseDate, parseSlot, understand } from '../src/agent/nlu.ts';
 import { maskForLlm, redact } from '../src/lib/privacy.ts';
@@ -68,4 +68,11 @@ test('PII never reaches logs or model prompts', () => {
   const text = 'Asha here, call 9876543210, House 14, 2nd Cross, pin 411021';
   assert.doesNotMatch(redact(text), /9876543210|411021/);
   assert.doesNotMatch(maskForLlm(text, 'Asha Verma'), /Asha|9876543210|411021|House 14,/);
+});
+
+test('a delivery slot that already ended today is not offered', () => {
+  const fivePm = new Date('2026-12-26T11:30:00Z'); // Saturday 17:00 IST
+  assert.equal(slotOver('2026-12-26', 'morning', fivePm), true);
+  assert.equal(slotOver('2026-12-26', 'evening', fivePm), false);
+  assert.equal(slotOver('2026-12-28', 'morning', fivePm), false);
 });

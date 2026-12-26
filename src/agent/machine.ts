@@ -1,6 +1,6 @@
 // The conversation state machine: current state and one message go in, replies and
 // at most one confirmed action come out. It never touches the database or the TMS.
-import { dateProblem, todayIst, validDates } from '../lib/dates.ts';
+import { dateProblem, slotOver, todayIst, validDates } from '../lib/dates.ts';
 import type { Action, AddressParts, AgentState, Language, LlmUsage, Understanding } from '../types.ts';
 import { looksLikeAddress, parseAddress, parsePincode } from './address.ts';
 import { classify, type Classifier } from './llm.ts';
@@ -176,7 +176,10 @@ function handleConfirmation(turn: Turn, proposal: Action): Reply | null {
   if (read.intent !== 'yes' && read.intent !== 'reattempt' && read.intent !== 'prepaid') return null;
 
   // The proposed day may have passed while we were waiting for the answer.
-  if (proposal.type === 'reattempt' && dateProblem(proposal.date, today)) {
+  if (
+    proposal.type === 'reattempt' &&
+    (dateProblem(proposal.date, today) || slotOver(proposal.date, proposal.slot))
+  ) {
     state.status = 'active';
     state.proposal = undefined;
     return reply(turn, 'ask_day', { dates: dateList(turn) });
@@ -245,6 +248,10 @@ function handleReattempt(turn: Turn): Reply {
   if (problem) {
     state.date = undefined;
     return reply(turn, problem === 'sunday' ? 'date_sunday' : 'date_range', { dates: dateList(turn) });
+  }
+  if (state.date && state.slot && slotOver(state.date, state.slot)) {
+    state.date = state.slot = undefined;
+    return reply(turn, 'slot_over', { dates: dateList(turn) });
   }
   if (!state.date) return reply(turn, 'ask_day', { dates: dateList(turn) });
   if (!state.slot) return reply(turn, 'ask_slot', { date: dayLabel(state.date, state.language) });

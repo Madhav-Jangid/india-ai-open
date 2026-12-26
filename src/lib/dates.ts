@@ -15,6 +15,14 @@ export function addDays(date: string, days: number): string {
 
 export const weekday = (date: string) => new Date(date + 'T00:00:00Z').getUTCDay();
 
+// The hour (IST) at which each delivery slot of the day ends.
+const SLOT_END_HOUR = { morning: 12, afternoon: 16, evening: 20 };
+
+export function slotOver(date: string, slot: keyof typeof SLOT_END_HOUR, now = clock.now()): boolean {
+  const hour = new Date(now.getTime() + IST_OFFSET_MS).getUTCHours();
+  return date === todayIst(now) && hour >= SLOT_END_HOUR[slot];
+}
+
 export type DateProblem = 'sunday' | 'past' | 'too_far' | null;
 
 // Client rule: today to 3 days ahead, never a Sunday.
@@ -26,7 +34,7 @@ export function dateProblem(date: string, today = todayIst()): DateProblem {
 }
 
 export const validDates = (today = todayIst()) =>
-  [0, 1, 2, 3].map((n) => addDays(today, n)).filter((d) => weekday(d) !== 0);
+  [0, 1, 2, 3].map((n) => addDays(today, n)).filter((d) => weekday(d) !== 0 && !slotOver(d, 'evening'));
 
 export function prettyDate(date: string, locale: string): string {
   return new Intl.DateTimeFormat(locale, {

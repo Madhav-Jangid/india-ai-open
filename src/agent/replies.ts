@@ -116,6 +116,12 @@ const TEXT = {
     'रविवार को डिलीवरी नहीं होती। कोई और दिन चुनें: {dates}।',
     'ஞாயிற்றுக்கிழமை டெலிவரி இல்லை. வேறு நாள் சொல்லுங்கள்: {dates}.',
   ),
+  slot_over: t(
+    'That time has already passed today. Please choose a later time or another day: {dates}.',
+    'Aaj ka woh time nikal chuka hai. Baad ka time ya koi aur din chunein: {dates}.',
+    'आज का वह समय निकल चुका है। बाद का समय या कोई और दिन चुनें: {dates}।',
+    'இன்று அந்த நேரம் முடிந்துவிட்டது. பிந்தைய நேரம் அல்லது வேறு நாள் சொல்லுங்கள்: {dates}.',
+  ),
   date_range: t(
     'We can only deliver within the next 3 days. Please pick one of: {dates}.',
     'Hum sirf agle 3 din mein delivery kar sakte hain. Inmein se chunein: {dates}.',
