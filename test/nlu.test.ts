@@ -4,6 +4,8 @@ import { dateProblem, slotOver } from '../src/lib/dates.ts';
 import { parseAddress } from '../src/agent/address.ts';
 import { detectLanguage, parseDate, parseSlot, understand } from '../src/agent/nlu.ts';
 import { maskForLlm, redact } from '../src/lib/privacy.ts';
+import { initialState, step } from '../src/agent/machine.ts';
+import { ALL_ACTIONS, ALL_LANGUAGES } from '../src/types.ts';
 
 const WED = '2026-12-23';
 
@@ -75,6 +77,54 @@ test('a delivery slot that already ended today is not offered', () => {
   assert.equal(slotOver('2026-12-26', 'morning', fivePm), true);
   assert.equal(slotOver('2026-12-26', 'evening', fivePm), false);
   assert.equal(slotOver('2026-12-28', 'morning', fivePm), false);
+});
+
+// Runs the messages through the state machine and returns what the last one did.
+async function converse(...turns: string[]) {
+  const ctx = {
+    reasonCode: 'CUSTOMER_REFUSED',
+    city: 'Pune',
+    customerName: 'Asha Verma',
+    allowedActions: [...ALL_ACTIONS],
+    languages: ALL_LANGUAGES,
+    serviceable: async () => true,
+    classify: async () => null,
+    today: '2030-01-02', // a Wednesday, far enough ahead that no slot has passed
+  };
+  let result = await step(initialState('en'), turns[0], ctx);
+  for (const text of turns.slice(1)) result = await step(result.state, text, ctx);
+  return result;
+}
+
+test('a return is not written when the customer is not agreeing to it', async () => {
+  const answers = [
+    'no, deliver tomorrow morning',
+    'kal subah bhej do',
+    'haan kal bhej do',
+    'ji nahi',
+    'जी नहीं',
+    'theek nahi',
+    'sahi nahi hai',
+    'ok no',
+    'haan cancel mat karo',
+  ];
+  for (const answer of answers) {
+    assert.equal((await converse('cancel', answer)).execute, undefined, answer);
+  }
+});
+
+test('a clear yes still confirms', async () => {
+  for (const answer of ['yes', 'haan', 'ji', 'theek hai', 'Yes, correct', 'हाँ', 'ஆம்']) {
+    assert.equal((await converse('cancel', answer)).execute?.type, 'rto', answer);
+  }
+  assert.equal((await converse('I will pay online', 'haan, online payment')).execute?.type, 'prepaid');
+  assert.equal((await converse('tomorrow morning', 'haan kal subah')).execute?.type, 'reattempt');
+});
+
+test('rejecting the proposed day does not book it', async () => {
+  for (const answer of ['not tomorrow', 'kal nahi', 'ji nahi']) {
+    assert.equal((await converse('tomorrow morning', answer)).execute, undefined, answer);
+  }
 });
 
 test('a new city is kept apart from the street line', () => {

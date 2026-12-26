@@ -36,8 +36,19 @@ const OFF_TOPIC =
 const YES =
   /^\s*(yes|yeah|yep|yup|ok|okay|sure|correct|confirm(ed)?|right|bilkul|pakka|perfect|fine|that'?s (right|fine|correct)|haan|haa|han|ha|ji|theek|thik|sahi|done|go ahead|हाँ|हां|जी|सही|ठीक|ஆம்|ஆமாம்|சரி)(?![A-Za-z])/i;
 const NO = /^\s*(no|nope|nahi|nahin|wrong|change|not (correct|right)|galat|नहीं|नही|गलत|இல்லை|தவறு)(?![A-Za-z])/i;
+// A message can open with a polite "yes" word and still mean no: "ji nahi", "ok no".
+const NEGATED_YES = new RegExp(
+  YES.source +
+    String.raw`[\s,.!।]*(hai\s+|है\s+)?(no|nope|nahi|nahin|not|wrong|galat|नहीं|नही|गलत|இல்லை|தவறு)(?![A-Za-z])`,
+  'i',
+);
+const NEGATION =
+  /\b(no|not|nahi|nahin|mat|never|don['’]?t|wrong|galat|change)\b|नहीं|नही|(?<![\u0900-\u097F])मत(?![\u0900-\u097F])|गलत|இல்லை|தவறு/i;
 
 export const isOptOut = (t: string) => OPT_OUT.test(t);
+export const isNegated = (t: string) => NEGATION.test(t);
+// A yes we can act on: it opens with agreement and takes nothing back.
+export const isAgreement = (t: string) => YES.test(t) && !isNegated(t);
 
 const SLOT_WORDS: [Slot, RegExp][] = [
   ['morning', /\b(morning|subah|subha|savere|kaalai)\b|सुबह|காலை/i],
@@ -112,7 +123,8 @@ export function understand(text: string, today = todayIst()): Understanding {
   if (PREPAID.test(text)) return result('prepaid');
   if (looksLikeAddress(text)) return result('address');
   if (date || slot) return result('reattempt');
-  if (NO.test(text)) return result('no');
-  if (YES.test(text)) return result('yes');
+  if (NO.test(text) || NEGATED_YES.test(text)) return result('no');
+  // A yes with a "not" further along is unclear, so the question is asked again.
+  if (isAgreement(text)) return result('yes');
   return result('unknown');
 }

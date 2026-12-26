@@ -4,7 +4,7 @@ import { dateProblem, slotOver, todayIst, validDates } from '../lib/dates.ts';
 import type { Action, AddressParts, AgentState, Language, LlmUsage, Understanding } from '../types.ts';
 import { looksLikeAddress, parseAddress, parsePincode } from './address.ts';
 import { classify, type Classifier } from './llm.ts';
-import { detectLanguage, understand } from './nlu.ts';
+import { detectLanguage, isAgreement, isNegated, understand } from './nlu.ts';
 import { dayLabel, say, slotWord, type ReplyKey } from './replies.ts';
 
 export type AgentContext = {
@@ -172,8 +172,11 @@ function handleConfirmation(turn: Turn, proposal: Action): Reply | null {
     return { replies: [openQuestion(turn)] };
   }
 
-  // "yes", or a repeat of the proposal such as "haan, prepaid".
-  if (read.intent !== 'yes' && read.intent !== 'reattempt' && read.intent !== 'prepaid') return null;
+  // Only a "yes", or a repeat of this same proposal such as "haan, prepaid", confirms it.
+  const repeated = read.intent === proposal.type && !isNegated(turn.text);
+  // "yes, and come tomorrow" still confirms an address or payment change, never a return.
+  const yesWithDay = read.intent === 'reattempt' && proposal.type !== 'rto' && isAgreement(turn.text);
+  if (read.intent !== 'yes' && !repeated && !yesWithDay) return null;
 
   // The proposed day may have passed while we were waiting for the answer.
   if (
