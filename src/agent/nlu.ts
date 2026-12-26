@@ -7,17 +7,17 @@ import { looksLikeAddress } from './address.ts';
 import * as say from './phrases.ts';
 
 const HINGLISH =
-  /\b(hai|hain|nahi|nahin|kya|haan|haanji|hanji|karo|kar|kardo|kal|parso|subah|shaam|sham|dopahar|raat|mein|ghar|bhai|bhaiyy?a|maine|phir|lunga|dunga|karunga|galat|paas|chahiye|theek|thik|sahi|accha|bhej|jao|kyun|baar|aaj|kaun|jeeta|tha|thi|hoon|mat|toh|abhi|pe|ko|ke|ki|bhi|yeh|kuch|gaya|gayi|aap|aapka|aapki|tum|mera|meri|mere|mujhe|liye|kab|kahan|kidhar|kitna|kitne|aayega|milega|batao|dedo|wapas|paise|rupaye|saale|shukriya|dhanyavaad|kamin[ae]|bhosd\w*|madarchod|bakwas|bekaar)\b/i;
+  /\b(hai|hain|nahi|nahin|kya|haan|haanji|hanji|karo|kar|kardo|kal|parso|subah|shaam|sham|dopahar|raat|mein|ghar|bhai|bhaiyy?a|maine|phir|lunga|dunga|karunga|galat|paas|chahiye|theek|thik|sahi|accha|bhej|jao|kyun|baar|aaj|kaun|jeeta|tha|thi|hoon|mat|toh|abhi|pe|ko|ke|ki|bhi|yeh|kuch|gaya|gayi|aap|aapka|aapki|tum|mera|meri|mere|mujhe|liye|kab|kahan|kidhar|kitna|kitne|aayega|milega|batao|dedo|wapas|paise|rupaye|saale|shukriya|dhanyavaad|kamin[ae]|bhosd\w*|madarchod|bakwas|bekaar|rehta|rehti|hu|hun|karna|dena|lena)\b/i;
 const TAMIL_IN_LATIN =
-  /\b(naa?lai\w*|kaalai\w*|maalai\w*|ma[dt]hiyam|velli|\w*kizhamai|vaanga|venum|vendaa?m|venaa?m|illai|aamaa*m?|seri|sari|panam|pann?u\w*|anup+u\w*)\b/i;
+  /\b(naa?lai\w*|kaalai\w*|maalai\w*|ma[dt]hiyam|velli|\w*kizhamai|vaanga|venum|vendaa?m|venaa?m|illai|aa?maa*(?:m|nga)|aamaa?|seri|sari|panam|pa(?:nn?u|nr|ndr)\w*|anup+\w*|neenga|entha|yaa?ru|pakkathu?\w*)\b/i;
 const ENGLISH =
   /\b(the|is|please|i|can|send|yes|what|you|deliver|tomorrow|address|pay|my|it|not|today|correct|no|give|order)\b/i;
 
 // Returns null when a message says nothing about language, such as "STOP" or "560038".
 export function detectLanguage(raw: string): Language | null {
+  if (/[\u0B80-\u0BFF]/.test(raw)) return 'ta';
+  if (/[\u0900-\u097F]/.test(raw)) return 'hi';
   const text = tidy(raw);
-  if (/[\u0B80-\u0BFF]/.test(text)) return 'ta';
-  if (/[\u0900-\u097F]/.test(text)) return 'hi';
   if (/^\s*(stop|ok|okay|yes|no|thanks|thank you)\s*[.!]*\s*$/i.test(text)) return null;
   if (TAMIL_IN_LATIN.test(text)) return 'ta';
   if (HINGLISH.test(text)) return 'hinglish';
@@ -117,9 +117,11 @@ const CLOCK_TIMES = [
   /\b(\d{1,2})(?::\d{2})?\s*(am|pm|baje|बजे|மணி|o'?clock)(?![A-Za-z])/i, // 5 pm, 8 baje
   /\b(\d{1,2}):\d{2}\b/, // 17:00
   /\b(?:between|from|after|around|by|before|at)\s+(\d{1,2})\b(?!\s*(?:days?|din|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec))/i,
-  /\b(\d{1,2})\s*(?:se|-|to)\s*\d{1,2}\b/i, // 5 se 7
   /\b(\d{1,2})\s*(?:ke baad|के बाद)/i,
 ];
+// "2 to 4 pm" and "5 se 7 baje" are read by when they start.
+const TIME_RANGE =
+  /(?<![\d/-])(\d{1,2})(?::\d{2})?\s*(?:se|-|to|से)\s*(\d{1,2})(?::\d{2})?(?:\s*(am|pm|baje|बजे|மணி))?(?![\d/-])(?!\s*(?:days?|din|दिन|நாள்))/i;
 const HOURS: Record<string, number> = {
   ...{ ek: 1, do: 2, teen: 3, char: 4, paanch: 5, panch: 5, che: 6, saat: 7, aath: 8, nau: 9, das: 10 },
   ...{ gyarah: 11, gyaarah: 11, barah: 12, baarah: 12 },
@@ -129,7 +131,11 @@ const SPOKEN_HOUR = new RegExp(String.raw`(?<!\p{L})(${Object.keys(HOURS).join('
 
 function readSlot(text: string): Slot | null {
   for (const [slot, pattern] of say.SLOT_WORDS) if (pattern.test(text)) return slot;
-  const digits = text.replace(SPOKEN_HOUR, (_, hour: string) => `${HOURS[hour.toLowerCase()]} baje`);
+  const digits = text
+    .replace(SPOKEN_HOUR, (_, hour: string) => `${HOURS[hour.toLowerCase()]} baje`)
+    .replace(TIME_RANGE, (_, from: string, to: string, unit = '') =>
+      unit.toLowerCase() === 'pm' && Number(from) < Number(to) && Number(to) < 12 ? `${from} pm` : `${from} baje`,
+    );
   const time = CLOCK_TIMES.map((pattern) => digits.match(pattern)).find(Boolean);
   if (!time || Number(time[1]) > 23) return null;
   let hour = Number(time[1]);
@@ -222,7 +228,8 @@ export function understand(raw: string, today = todayIst()): Understanding {
   if (say.OFF_TOPIC.test(text) && !request) return result('off_topic');
 
   const wanted = text.replace(say.NOT_A_REFUSAL, ' ').replace(say.NOT_PREPAID, ' ');
-  if (say.REFUSAL.test(wanted) && !asksForSlot(wanted, say.REFUSAL)) return result('refusal');
+  if (say.BARE_REFUSAL.test(text) || (say.REFUSAL.test(wanted) && !asksForSlot(wanted, say.REFUSAL)))
+    return result('refusal');
   if (say.PREPAID.test(wanted) && !insistsOnCash(text)) return result('prepaid');
   // "Kal shaam ko aana, gali ke bahar call karna" mentions a street but is about a slot.
   if (looksLikeAddress(raw) && !(date && slot && !/\d{6}/.test(text))) return result('address');

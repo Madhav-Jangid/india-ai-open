@@ -19,7 +19,7 @@ const CITIES = new Map<string, string>([
   ...Object.entries({ दिल्ली: 'Delhi', मुंबई: 'Mumbai', पुणे: 'Pune', लखनऊ: 'Lucknow', पटना: 'Patna' }),
   ...Object.entries({ जयपुर: 'Jaipur', कानपुर: 'Kanpur', नोएडा: 'Noida', बेंगलुरु: 'Bengaluru', हैदराबाद: 'Hyderabad' }),
   ...Object.entries({ சென்னை: 'Chennai', கோயம்புத்தூர்: 'Coimbatore', மதுரை: 'Madurai', பெங்களூரு: 'Bengaluru' }),
-  ...Object.entries({ மும்பை: 'Mumbai', டெல்லி: 'Delhi' }),
+  ...Object.entries({ மும்பை: 'Mumbai', புனே: 'Pune', ஹைதராபாத்: 'Hyderabad', கொல்கத்தா: 'Kolkata', டெல்லி: 'Delhi' }),
 ]);
 const STATE =
   /^(maharashtra|karnataka|tamil ?nadu|telangana|andhra pradesh|kerala|gujarat|rajasthan|uttar pradesh|madhya pradesh|bihar|west bengal|punjab|haryana|india)$/i;
@@ -42,7 +42,7 @@ export function parsePincode(raw: string, expecting = false): string | null {
 const LANDMARK_PATTERNS = [
   /^(?:near(?:by)?|opp(?:osite|\.)?|behind|beside|next to|(?:the )?landmark(?: is| should be)?\s*[:-]?|लैंडमार्क\s*[:-]?|அடையாளம்\s*[:-]?)\s+(.+)$/i,
   /^ghar ke (?:paas|pas|samne)\s+(.+?)(?: hai)?$/i,
-  /^(?:there(?:'s| is) (?:an? )?)?(.+?)\s+(?:ke (?:paas|pas|samne|saamne|peeche)(?: hai)?|के (?:पास|सामने|पीछे)(?: है)?|அருகில்|அருகே|எதிரில்|எதிர்ல|பின்னால்|பின்னாடி|பக்கத்தில்|பக்கத்தில|பக்கத்துல|கிட்ட|(?:is )?nearby|is the landmark)$/i,
+  /^(?:there(?:'s| is) (?:an? )?)?(.+?)\s+(?:ke (?:paas|pas|samne|saamne|peeche)(?: hai)?|के (?:पास|सामने|पीछे)(?: है)?|அருகில்|அருகே|எதிரில்|எதிர்ல|பின்னால்|பின்னாடி|பக்கத்தில்|பக்கத்தில|பக்கத்துல|கிட்ட|pakkathu?\w*|ethir(?:la|il)|pinnadi|arugil|(?:is )?nearby|is the landmark)$/i,
 ];
 // Words around an address that are not part of it: "My new address is", "It is", "पता:".
 const LEAD_IN =

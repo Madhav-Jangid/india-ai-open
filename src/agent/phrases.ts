@@ -64,6 +64,19 @@ export const SPELLING: [RegExp, string][] = [
   [/ hi (?=nahi\b)/gi, ' '],
   [/ (?:ही|भी) (?=नहीं)/g, ' '],
   // Month names in other scripts, for the months this pilot runs in.
+  // English words typed in Hindi or Tamil letters.
+  [/संडे|சண்டே/g, 'sunday'],
+  [/मंडे|மண்டே/g, 'monday'],
+  [/ट्यूजडे|ट्यूज़डे|டியூஸ்டே/g, 'tuesday'],
+  [/वेडनेसडे|வெட்னஸ்டே/g, 'wednesday'],
+  [/थर्सडे|தர்ஸ்டே/g, 'thursday'],
+  [/फ्राइडे|फ़्राइडे|फ्रायडे|ஃ?ப்ரைடே/g, 'friday'],
+  [/सैटरडे|सेटरडे|சாட்டர்டே|சனிக்கிழம\S*/g, 'saturday'],
+  [/टुमॉरो|टुमारो|டுமாரோ/g, 'tomorrow'],
+  [/टुडे|டுடே/g, 'today'],
+  [/मॉर्निंग|मार्निंग|மார்னிங்/g, 'morning'],
+  [/आफ्टरनून|आफ़्टरनून|लंच|ஆஃப்டர்நூன்|லஞ்ச்/g, 'afternoon'],
+  [/ईवनिंग|इवनिंग|ஈவ்னிங்|ஈவினிங்/g, 'evening'],
   [/दिसंबर|दिसम्बर|டிசம்பர்/g, ' dec '],
   [/जनवरी|ஜனவரி/g, ' jan '],
 ];
@@ -104,6 +117,8 @@ export const OPT_OUT = [
   /(मैसेज|मेसेज|संदेश)\s*((भेजना |करना )?(बंद|मत|न)\s*(कर|भेज|कीज)|नहीं (आना |आने )?चाहिए)|और (मैसेज|मेसेज|संदेश) नहीं/,
   /अनसब्सक्राइब|(संपर्क|सम्पर्क) (न|ना|मत|नहीं) कर|नंबर (\S+ ){0,4}(हटा|डिलीट|निकाल)/,
   /(மெசேஜ|மெஸேஜ|செய்தி|SMS|message)\S*\s*(அனுப்பாத|பண்ணாத|போடாத|(அனுப்ப |பண்ண |போட |வர )?(வேண்டாம்|வேணாம்)|வரக் ?கூடாது|(அனுப்புற\S*|அனுப்புவதை|பண்றத\S*) நிறுத்|நிறுத்து)/i,
+  // "மெசேஜ் பண்ணி தொல்லை பண்ணாதீங்க, நிறுத்துங்க" is about messages, not the delivery.
+  /(மெசேஜ|மெஸேஜ|message)(?!.*(பார்சல்|டெலிவரி|ஆர்டர்)).{0,40}(தொல்லை பண்ணாத|நிறுத்து)/i,
 ];
 
 // Ends the chat politely unless the same message also asks for a delivery.
@@ -169,9 +184,13 @@ export const NOT_A_REFUSAL = phrases(
     r`(?:cancel|return|[wv]apas) (?:mat|na|${NAHI})(?: bhej\w*)?|mat cancel`,
     r`(?:kal|aaj|abhi|parso|subah|shaam|dopahar|${DAY}) (?:ko )?(?:mat|not|${NAHI})(?: ${CHAHIYE}| bhej\w*)?`,
     r`not (?:on )?${DAY}`,
+    // "Kal ki jagah Friday": the first day is replaced.
+    r`(?:kal|aaj|parso|subah|shaam|dopahar|${DAY}) (?:ki jagah|ke badle|ke bajay\w*)`,
+    r`instead of (?:tomorrow|today|morning|afternoon|evening|${DAY})`,
   ],
   [
     r`(?:कल|आज|अभी|परसों|सुबह|शाम|दोपहर|[\u0900-\u097F]+वार) (?:को )?(?:नहीं|मत)(?: चाहिए)?`,
+    r`(?:कल|आज|परसों|सुबह|शाम|दोपहर|[\u0900-\u097F]+वार|[a-z]+day) (?:की जगह|के बदले|के बजाय)`,
     r`(?:कैंसिल|कैंसल|रद्द|वापस) (?:मत|ना|न)(?![\u0900-\u097F])(?: (?:भेज|ले|कर)\S*)?`,
     r`(?:ரத்து|கேன்சல்) (?:செய்யாதீ|பண்ணாதீ)\S*|திருப்பி அனுப்பாதீ\S*|(?:ரத்து செய்ய|திருப்பி அனுப்ப) வேண்டாம்`,
     r`(?:இன்று|இன்னைக்கு|நாளை|நாளைக்கு|இப்போது|காலை|மதியம்|மாலை|ஆன்லைன்\S*|வெள்ளி|சனி|திங்கள்|செவ்வாய்|புதன்|வியாழன்|\S+கிழமை) (?:வேண்டாம்|வேணாம்)`,
@@ -188,9 +207,9 @@ export const BARE_REFUSAL = new RegExp(
 
 export const PREPAID = phrases(
   [
-    r`pay (?:online|now|by upi|via upi|digitally)|online (?:pay|payment|possible|de|kar|ho)|pay kar\w*|prepaid|net ?banking`,
+    r`pay (?:online|now|by upi|via upi|digitally)|online (?:la )?(?:pay|payment|possible|de|kar|ho)|pay kar\w*|prepaid|net ?banking`,
     r`upi|g ?pay|google ?pay|phonepe|phone pe se|paytm|bhim|qr|(?:credit|debit) card|(?:by|with) card|card se`,
-    r`payment link|link\b.{0,12}\bpayment`,
+    r`payment link|link\b.{0,12}\bpayment|link (?:bhej|anup)\w*|send (?:me )?(?:the |a )?link`,
   ],
   ['ऑनलाइन|यूपीआई|गूगल पे|जीपे|फोनपे|फ़ोनपे|पेटीएम|पेमेंट लिंक', 'ஆன்லைன|யுபிஐ|ஜிபே|லிங்க்'],
 );
@@ -224,13 +243,17 @@ export const CASH_ONLY = phrases(
 
 export const YES = opening(
   [
-    'yes|yeah|yep|yup|y|ok|okay|sure|correct|right|absolutely|perfect|fine|done|go ahead|please do|sounds good',
+    'yes+|yeah|yep|yup|y|ok+|okay+|sure|correct|right|absolutely|perfect|fine|done|go ahead|please do|sounds good',
     r`confirm(?:ed)?|that'?s (?:right|fine|correct)|that is (?:right|fine|correct)|no (?:problem|issues?)`,
     // "Good" alone agrees; "good question" does not.
     r`(?:great|good)(?=[\s,.!]*(?:thanks|thank you)?[\s.!]*$)`,
-    '100 ?%|haan|haa|han|ha|haa?nji|ji|theek|thik|sahi|bilkul|pakka|kar do|kar dijiye|chalega|aamaa*m?|seri|sari',
+    '100 ?%|ha+n*|haa?nji|ji|theek|thik|sahi|bilkul|pakka|kar do|kar dijiye|chalega|aa?maa*(?:m|nga)?|seri|sari',
   ],
-  ['हाँ|हां|जी|सही|ठीक|बिल्कुल|बिलकुल|कर दीजिए|कर दो|चलेगा', 'ஆம்|ஆமா|சரி|ஓகே|செய்யுங்க', '👍|✅'],
+  [
+    'हाँ|हां|जी|सही|ठीक|बिल्कुल|बिलकुल|कर दीजिए|कर दो|चलेगा|ओके|ओक|यस|येस|करेक्ट',
+    'ஆம்|ஆமா|சரி|ஓகே|கரெக்ட்|யெஸ்|செய்யுங்க',
+    '👍|✅',
+  ],
 );
 const NO_WORDS = 'no|nope|nahi|nahin|wrong|galat|नहीं|नही|गलत|இல்லை|தவறு';
 export const NO = opening([`${NO_WORDS}|change|not (?:correct|right)`], []);
@@ -344,4 +367,4 @@ export const ASKS_WHERE = phrases(
   [r`where(?:'s| is)|status|track\w*|when will|kahan|kidhar|kab (?:tak )?(?:aa?y?ega|milega|aayegi)`],
   ['कहाँ|कहां|कब (?:तक )?(?:आएगा|मिलेगा|आयेगा)', 'எங்கே|எப்போது வரும்|எப்ப வரும்'],
 );
-export const ASKS_WHO = phrases(['who (?:are|is)|kaun (?:ho|hai|bol)'], ['कौन (?:हो|है|बोल)', 'யார்']);
+export const ASKS_WHO = phrases(['who (?:are|is)|kaun (?:ho|hai|bol)|yaa?ru'], ['कौन (?:हो|है|बोल)', 'யார்|யாரு']);
