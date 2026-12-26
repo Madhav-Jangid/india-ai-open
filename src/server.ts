@@ -5,7 +5,20 @@ import { webhookPath } from './http/security.ts';
 import { log } from './lib/privacy.ts';
 import { createService } from './services/index.ts';
 
-const db = await openDb();
+// A free database can be slow to wake up, so a failed first connection is retried.
+async function connect(attempts = 8) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await openDb();
+    } catch (error) {
+      log(`database connection ${attempt}/${attempts} failed`, error);
+      if (attempt === attempts) throw error;
+      await new Promise((resolve) => setTimeout(resolve, attempt * 1000));
+    }
+  }
+}
+
+const db = await connect();
 const service = createService(db);
 
 // The console and poller use the TMS key from the environment. Without one the

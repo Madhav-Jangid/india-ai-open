@@ -52,9 +52,18 @@ export async function openDb(url = config.databaseUrl, dataDir = config.dataDir)
       connectionString: target.toString(),
       max: 10,
       ssl: local ? false : { rejectUnauthorized: config.databaseSslVerify },
+      // Without these a stalled connection would hang the process for good.
+      connectionTimeoutMillis: 10_000,
+      query_timeout: 20_000,
+      keepAlive: true,
     });
     pool.on('error', (error) => log('postgres pool error', error));
-    await pool.query(SCHEMA);
+    try {
+      await pool.query(SCHEMA);
+    } catch (error) {
+      await pool.end();
+      throw error;
+    }
     return {
       query: async (sql, params) => (await pool.query(sql, params as any[])).rows,
       close: () => pool.end(),
