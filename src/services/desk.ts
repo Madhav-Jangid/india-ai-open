@@ -27,7 +27,7 @@ export function createDesk(ctx: Context) {
       const { tenant, awb, owner } = await ctx.conversation(id);
       if (owner !== 'human') throw new Conflict('take over the conversation first');
       const shipment = await ctx.shipment(tenant, awb);
-      if (await ctx.isOptedOut(tenant, shipment.phone)) {
+      if (await ctx.isOptedOut(tenant, shipment)) {
         throw new Conflict('customer has opted out; no messages allowed');
       }
       await ctx.addMessage(id, 'human', text);

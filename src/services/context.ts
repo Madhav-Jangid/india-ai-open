@@ -39,6 +39,11 @@ export type Shipment = {
   recovery_status: string;
 };
 
+// NDRs made with POST /v1/sandbox/ndr all carry the same phone number, so there a
+// STOP would silence every other test customer. Their opt-out covers one shipment.
+export const isSandbox = (shipment: Shipment) => /^NDRS[0-9A-F]{8}$/.test(shipment.ndr_id);
+export const contactOf = (shipment: Shipment) => (isSandbox(shipment) ? shipment.awb : shipment.phone);
+
 export type Context = ReturnType<typeof createContext>;
 
 export function createContext(db: Db) {
@@ -91,8 +96,11 @@ export function createContext(db: Db) {
     return row;
   }
 
-  async function isOptedOut(tenant: string, phone: string): Promise<boolean> {
-    const rows = await db.query('SELECT 1 FROM opt_outs WHERE tenant=$1 AND phone_hash=$2', [tenant, hash(phone)]);
+  async function isOptedOut(tenant: string, shipment: Shipment): Promise<boolean> {
+    const rows = await db.query('SELECT 1 FROM opt_outs WHERE tenant=$1 AND phone_hash=$2', [
+      tenant,
+      hash(contactOf(shipment)),
+    ]);
     return rows.length > 0;
   }
 

@@ -8,7 +8,7 @@ import { hash } from '../lib/privacy.ts';
 import { isServiceable } from '../tms/client.ts';
 import type { AgentState } from '../types.ts';
 import { performAction, resultMessage } from './actions.ts';
-import type { Context, Conversation, Shipment } from './context.ts';
+import { contactOf, isSandbox, type Context, type Conversation, type Shipment } from './context.ts';
 
 type Messages = { text: string }[];
 
@@ -31,7 +31,7 @@ export function createConversations(ctx: Context) {
 
       const id = randomUUID();
       const state = initialState(language);
-      const optedOut = await ctx.isOptedOut(tenant, shipment.phone);
+      const optedOut = await ctx.isOptedOut(tenant, shipment);
       if (optedOut) state.status = 'opted_out';
       await db.query(
         'INSERT INTO conversations (id, tenant, awb, state, status, language) VALUES ($1,$2,$3,$4,$5,$6)',
@@ -65,13 +65,13 @@ export function createConversations(ctx: Context) {
     const { tenant, awb, id } = conversation;
     await db.query('INSERT INTO opt_outs (tenant, phone_hash) VALUES ($1,$2) ON CONFLICT DO NOTHING', [
       tenant,
-      hash(shipment.phone),
+      hash(contactOf(shipment)),
     ]);
     await db.query(
       `UPDATE conversations SET status='opted_out', state = jsonb_set(state, '{status}', '"opted_out"')
        WHERE tenant=$1 AND id<>$2 AND status IN ('active','confirming')
-         AND awb IN (SELECT awb FROM shipments WHERE tenant=$1 AND phone=$3)`,
-      [tenant, id, shipment.phone],
+         AND awb IN (SELECT awb FROM shipments WHERE tenant=$1 AND ${isSandbox(shipment) ? 'awb' : 'phone'}=$3)`,
+      [tenant, id, contactOf(shipment)],
     );
     await ctx.event(tenant, awb, 'opted_out', 'customer');
   }
@@ -96,9 +96,10 @@ export function createConversations(ctx: Context) {
       await ctx.addMessage(id, 'customer', text);
       await ctx.event(tenant, awb, 'customer_message', 'customer');
 
-      // While a person owns the chat the agent stays silent, but STOP still works.
-      if (conversation.owner === 'human' && !isOptOut(text)) return [];
-      if (conversation.status === 'superseded') return [];
+      // The agent stays silent when a person owns the chat or a newer chat replaced
+      // it, but STOP always works.
+      const silent = conversation.owner === 'human' || conversation.status === 'superseded';
+      if (silent && !isOptOut(text)) return [];
 
       const policy = await ctx.brandPolicy(shipment.brand);
       const tms = await ctx.tmsFor(tenant);

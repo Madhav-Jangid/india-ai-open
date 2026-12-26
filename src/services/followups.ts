@@ -19,7 +19,7 @@ export function createFollowups(ctx: Context) {
       if (new Date(last_message_at) > minutesAgo(waitMinutes)) return 'waiting';
 
       const shipment = await ctx.shipment(tenant, awb);
-      if (await ctx.isOptedOut(tenant, shipment.phone)) return 'skipped';
+      if (await ctx.isOptedOut(tenant, shipment)) return 'skipped';
 
       const policy = await ctx.brandPolicy(shipment.brand);
       if (!conversation.reminder_sent_at && policy.reminderEnabled) {

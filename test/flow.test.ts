@@ -120,6 +120,31 @@ test('STOP opts out once, then silence, even for a new conversation', async () =
   assert.deepEqual(again.messages, []);
 });
 
+test('STOP reaches every chat of that customer, but not other sandbox customers', async () => {
+  // The sandbox gives every test NDR the same phone number.
+  const sandbox = (id: string) => ({
+    ndr_id: `NDRS${id}`,
+    customer: { name: 'Kavya Sharma', phone: '9167021521', preferred_language: 'en' },
+  });
+  const first = await start(sandbox('0000AAA1'));
+  await first.say('STOP');
+  const second = await start(sandbox('0000AAA2'));
+  assert.equal(second.first.length, 1, 'another test customer is still contacted');
+
+  const phone = '9000000001';
+  const customer = { name: 'Real Person', phone, preferred_language: 'en' };
+  await (await start({ customer })).say('STOP');
+  assert.deepEqual((await start({ customer })).first, [], 'a real phone number stays opted out');
+});
+
+test('STOP on an old chat still counts after a newer one replaced it', async () => {
+  const c = await start();
+  await post('/api/eval/conversations', { awb: c.awb, tms_api_key: 'test-key' });
+  assert.equal(await c.say('hello'), '');
+  assert.notEqual(await c.say('STOP'), '');
+  assert.equal(c.writes('opt-out').length, 1);
+});
+
 test('one reminder, then hand over to ops', async () => {
   const c = await start();
   assert.equal(await app.service.followups.remind(c.id, 0), 'reminded');
