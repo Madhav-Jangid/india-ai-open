@@ -64,9 +64,16 @@ export async function startMockTms() {
       });
     }
     if (url.pathname === '/v1/sandbox/ndr') {
-      const awb = `SANDBOX${ndrs.size}`;
-      add({ awb, reason_code: body.reason_code });
-      return send(200, { awb });
+      // Like the real sandbox, every test NDR carries the same phone number.
+      const id = String(ndrs.size).padStart(8, '0');
+      const awb = `DLVS${id}`;
+      const customer = {
+        name: body.customer_name ?? 'Kavya Sharma',
+        phone: '9167021521',
+        preferred_language: body.language ?? null,
+      };
+      add({ awb, ndr_id: `NDRS${id}`, reason_code: body.reason_code, customer });
+      return send(201, ndrs.get(awb));
     }
     const pin = url.pathname.match(/^\/v1\/pincodes\/(.+)$/);
     if (pin) return send(200, { pincode: pin[1], serviceable: !pin[1].startsWith('9') });
